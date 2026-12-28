@@ -51,3 +51,42 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm --filter @hypomnema/core exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: studio
+          path: apps/studio-web/dist
+          retention-days: 1
+
+  # Builds the desktop app and checks that a page survives a restart.
+  native:
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/studio-native/src-tauri
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: studio
+          path: apps/studio-web/dist
+      - run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev xvfb
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/studio-native/src-tauri/target
+          key: native-${{ runner.os }}-${{ hashFiles('apps/studio-native/src-tauri/Cargo.lock') }}
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} cargo run --example smoke --locked

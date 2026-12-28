@@ -43,9 +43,29 @@ pnpm test
 change. If core output changes on purpose, run `UPDATE_GOLDEN=1 cargo test -p hypomnema-wasm` and review the diff
 of the JSON files in `tests/parity`.
 
+### Native app
+
+Needs the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). Build the web studio first, because the
+app contains a copy of it:
+
+```sh
+pnpm --filter @hypomnema/studio-web build
+cd apps/studio-native/src-tauri
+cargo run                    # open the desktop app
+cargo run --example smoke    # check that a page survives a restart
+```
+
+Android, from `apps/studio-native` with `ANDROID_HOME` and `NDK_HOME` set:
+
+```sh
+pnpm tauri android init --skip-targets-install
+pnpm tauri android build --debug --apk --target aarch64
+```
+
 ## Layout
 
 ```text
+apps/studio-native/ desktop and Android shell around the web studio
 apps/studio-web/   the browser editor
 crates/math/       math expressions with exact derivatives
 crates/schema/     source format: types, canonical JSON, validation

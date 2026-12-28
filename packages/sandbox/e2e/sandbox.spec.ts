@@ -126,7 +126,7 @@ test("a snippet cannot read the site's storage or page", async ({ page }) => {
   expect(await page.title()).toBe("Sandbox test page");
 });
 
-test("a snippet cannot reach the network", async ({ page, canary }) => {
+test("a snippet cannot reach the network", async ({ page, canary, browserName }) => {
   // Prove the canary works from the page itself.
   await page.evaluate((url) => fetch(url + "/control"), canary.url);
   expect(canary.hits).toEqual(["/control"]);
@@ -162,13 +162,20 @@ test("a snippet cannot reach the network", async ({ page, canary }) => {
     expect(outcome[name], name).toBe("blocked");
   }
 
-  const viaPython = await python(
-    page,
-    `from js import fetch\nfrom pyodide.http import open_url\nseen = []\n` +
-      `try:\n    await fetch("${canary.url}/py-fetch")\n    seen.append("fetch")\nexcept Exception:\n    pass\n` +
-      `try:\n    open_url("${canary.url}/py-open")\n    seen.append("open")\nexcept Exception:\n    pass\nseen`,
-  );
-  expect(viaPython).toMatchObject({ status: "finished", result: "[]" });
+  const attemptInPython = (line: string) =>
+    python(
+      page,
+      `from js import fetch\nfrom pyodide.http import open_url\nseen = "reached"\n` +
+        `try:\n    ${line}\nexcept Exception:\n    seen = "blocked"\nseen`,
+      { timeoutMs: 3_000 },
+    );
+  expect(await attemptInPython(`open_url("${canary.url}/py-open")`)).toMatchObject({
+    result: "'blocked'",
+  });
+  const fetched = await attemptInPython(`await fetch("${canary.url}/py-fetch")`);
+  // In WebKit, Python never hears that a browser call failed, so the time limit ends the run.
+  if (browserName === "webkit") expect(fetched.status).toBe("timedOut");
+  else expect(fetched).toMatchObject({ result: "'blocked'" });
   await page.waitForTimeout(300);
   expect(canary.hits).toEqual(["/control"]);
 });

@@ -1,0 +1,19 @@
+[package]
+name = "hypomnema-studio"
+description = "HYPOMNEMA studio for desktop and mobile"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Its own workspace, so checking the core crates does not need system web view libraries.
+[workspace]
+
+[lib]
+name = "studio_native"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.1", features = [] }

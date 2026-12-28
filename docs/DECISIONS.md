@@ -86,13 +86,24 @@ cross-origin isolation headers. Each part has one job:
 - Time limits are kept by the site and output limits by the frame, both out of the snippet's reach.
 - Every run starts from nothing. A classic worker is used because Chromium cannot start a module worker here.
 
+Known problem: in Safari's engine (Pyodide 314.0.8), Python code that awaits a *failing* browser call hangs until
+the time limit. Ordinary `await`, `asyncio.sleep` and Python exceptions work. Retest when updating Pyodide.
+
 `sandbox.html` is a separate file, not `srcdoc`, because `srcdoc` would inherit the policy of the host page.
+
+### D12. Tauri 2 shell with no commands (2026-12-29)
+Settles Q4. `apps/studio-native` wraps the same web studio build for desktop and Android, using Tauri 2 (2.13.1;
+version 3 is still an alpha). It defines no native commands and grants no capabilities yet, so page content has
+nothing to call. It is a separate Cargo workspace so the core crates build without system web view libraries.
+- Linux, Windows and macOS: CI starts the real app, writes a page, restarts it and reads the page back.
+- Android: checked by hand on a phone. `gen/android` is generated and not committed until we need to change it.
+- iOS: **not covered.** It needs an Apple developer account and a real device. Nothing may claim iOS support before that.
+- The app ID `io.github.tah00r.hypomnema` is provisional. Changing it after a release would orphan saved work.
 
 ## Open
 
 | # | Question | Leaning | Settled by |
 | --- | --- | --- | --- |
-| Q4 | Tauri 2 or 3? | 2, as scoped. The registry listed 3.0.0-alpha.7 on 2026-12-27; do not build on an alpha. | P0.8 |
 | Q5 | Which GitHub auth flow and permissions? | GitHub App plus small broker; verify against current docs first | P0.6 |
 | Q6 | `gix` or `git2`? | Undecided. Compare push, auth and Android builds. | Phase 5 |
 | Q7 | License | MIT proposed; needs owner confirmation and a dependency review | Before first public push |
