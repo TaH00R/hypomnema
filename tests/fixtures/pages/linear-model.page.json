@@ -1,0 +1,20 @@
+{
+  "blocks": [
+    {
+      "data": {
+        "display": true,
+        "label": "linear-model",
+        "latex": "\\hat{y} = wx + b"
+      },
+      "id": "b_001",
+      "type": "equation",
+      "version": 1
+    }
+  ],
+  "id": "p_linear_model",
+  "schemaVersion": 1,
+  "slug": "linear-model",
+  "status": "draft",
+  "title": "The linear model",
+  "visibility": "public"
+}

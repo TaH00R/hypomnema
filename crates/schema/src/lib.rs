@@ -1,0 +1,26 @@
+//! The portable HYPOMNEMA source format.
+//!
+//! This crate performs no I/O. See `docs/DECISIONS.md` (D1-D5) for the rules it implements.
+
+mod canonical;
+mod model;
+mod validate;
+
+pub use canonical::to_canonical_json;
+pub use model::{Block, Page, Status, Visibility};
+pub use validate::{Issue, IssueKind, Severity, validate_page};
+
+/// Newest page format this engine understands.
+pub const PAGE_SCHEMA_VERSION: u32 = 1;
+
+#[derive(Debug, thiserror::Error)]
+pub enum SchemaError {
+    #[error("invalid source JSON: {0}")]
+    Json(#[from] serde_json::Error),
+}
+
+/// Parses a page. Semantic problems are reported separately by [`validate_page`],
+/// so a page with mistakes can still be opened and repaired.
+pub fn parse_page(source: &str) -> Result<Page, SchemaError> {
+    Ok(serde_json::from_str(source)?)
+}

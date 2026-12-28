@@ -1,0 +1,176 @@
+use std::collections::HashSet;
+
+use serde::Serialize;
+
+use crate::{Block, PAGE_SCHEMA_VERSION, Page};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Severity {
+    Error,
+    Warning,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, thiserror::Error)]
+#[serde(tag = "code", rename_all = "camelCase")]
+pub enum IssueKind {
+    #[error("page schema version {found} is not supported (this engine supports {supported})")]
+    UnsupportedPageVersion { found: u32, supported: u32 },
+    #[error("ID {id:?} must be 1-64 letters, digits, '_' or '-'")]
+    InvalidId { id: String },
+    #[error("slug {slug:?} must be lowercase words separated by single hyphens")]
+    InvalidSlug { slug: String },
+    #[error("page title is empty")]
+    EmptyTitle,
+    #[error("ID {id:?} is used by more than one block")]
+    DuplicateBlockId { id: String },
+    #[error("block versions start at 1")]
+    InvalidBlockVersion,
+    #[error("unknown block type {kind:?}; it is preserved but cannot be edited or rendered")]
+    UnknownBlockType { kind: String },
+    #[error("{kind:?} block version {found} is newer than supported version {supported}")]
+    NewerBlockVersion {
+        kind: String,
+        found: u32,
+        supported: u32,
+    },
+    #[error("field {field:?} is missing or is not {expected}")]
+    InvalidField {
+        field: &'static str,
+        expected: &'static str,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Issue {
+    pub severity: Severity,
+    /// Position of the affected block, or `None` for the page itself. An index is used
+    /// because the block's ID may be the thing that is wrong.
+    pub block_index: Option<usize>,
+    pub kind: IssueKind,
+}
+
+/// Returns every problem found, in document order.
+pub fn validate_page(page: &Page) -> Vec<Issue> {
+    let mut issues = Vec::new();
+    let mut page_error = |kind| {
+        issues.push(Issue {
+            severity: Severity::Error,
+            block_index: None,
+            kind,
+        });
+    };
+
+    if page.schema_version != PAGE_SCHEMA_VERSION {
+        page_error(IssueKind::UnsupportedPageVersion {
+            found: page.schema_version,
+            supported: PAGE_SCHEMA_VERSION,
+        });
+    }
+    if !is_valid_id(&page.id) {
+        page_error(IssueKind::InvalidId {
+            id: page.id.clone(),
+        });
+    }
+    if page.title.trim().is_empty() {
+        page_error(IssueKind::EmptyTitle);
+    }
+    if !is_valid_slug(&page.slug) {
+        page_error(IssueKind::InvalidSlug {
+            slug: page.slug.clone(),
+        });
+    }
+
+    let mut seen = HashSet::new();
+    for (index, block) in page.blocks.iter().enumerate() {
+        let mut push = |severity, kind| {
+            issues.push(Issue {
+                severity,
+                block_index: Some(index),
+                kind,
+            });
+        };
+        if !is_valid_id(&block.id) {
+            push(
+                Severity::Error,
+                IssueKind::InvalidId {
+                    id: block.id.clone(),
+                },
+            );
+        }
+        if !seen.insert(block.id.as_str()) {
+            push(
+                Severity::Error,
+                IssueKind::DuplicateBlockId {
+                    id: block.id.clone(),
+                },
+            );
+        }
+        validate_content(block, &mut push);
+    }
+    issues
+}
+
+/// Newest supported version of each block type. Grows into the block registry (PLAN.md, Phase 2).
+fn supported_version(kind: &str) -> Option<u32> {
+    match kind {
+        "equation" => Some(1),
+        _ => None,
+    }
+}
+
+fn validate_content(block: &Block, push: &mut impl FnMut(Severity, IssueKind)) {
+    if block.version == 0 {
+        push(Severity::Error, IssueKind::InvalidBlockVersion);
+        return;
+    }
+    let kind = &block.kind;
+    let Some(supported) = supported_version(kind) else {
+        push(
+            Severity::Warning,
+            IssueKind::UnknownBlockType { kind: kind.clone() },
+        );
+        return;
+    };
+    if block.version > supported {
+        push(
+            Severity::Warning,
+            IssueKind::NewerBlockVersion {
+                kind: kind.clone(),
+                found: block.version,
+                supported,
+            },
+        );
+        return;
+    }
+
+    if kind == "equation" {
+        let mut require = |field, expected, valid: bool| {
+            if !valid {
+                push(Severity::Error, IssueKind::InvalidField { field, expected });
+            }
+        };
+        let data = &block.data;
+        require("latex", "text", data["latex"].is_string());
+        require("display", "true or false", data["display"].is_boolean());
+        let label = data.get("label");
+        require("label", "text", label.is_none_or(|l| l.is_string()));
+    }
+}
+
+fn is_valid_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn is_valid_slug(slug: &str) -> bool {
+    slug.split('-').all(|word| {
+        !word.is_empty()
+            && word
+                .chars()
+                .all(|c| c.is_alphanumeric() && !c.is_uppercase())
+    })
+}

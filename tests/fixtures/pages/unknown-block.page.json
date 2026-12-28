@@ -1,0 +1,38 @@
+{
+  "blocks": [
+    {
+      "data": {
+        "display": false,
+        "latex": "E = mc^2"
+      },
+      "id": "b_k3f9",
+      "type": "equation",
+      "version": 1
+    },
+    {
+      "data": {
+        "nested": {
+          "list": [
+            3,
+            1,
+            2
+          ],
+          "text": "Ünïcödé 数学"
+        }
+      },
+      "futureBlockField": true,
+      "id": "b_x7q2",
+      "type": "hologram",
+      "version": 4
+    }
+  ],
+  "futurePageField": {
+    "ratio": 0.1
+  },
+  "id": "p_future",
+  "schemaVersion": 1,
+  "slug": "from-the-future",
+  "status": "draft",
+  "title": "From the future",
+  "visibility": "private"
+}
