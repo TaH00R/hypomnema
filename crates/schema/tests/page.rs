@@ -1,5 +1,5 @@
 use hypomnema_schema::{
-    IssueKind, Page, Severity, Visibility, parse_page, to_canonical_json, validate_page,
+    IssueKind, Page, Severity, Status, Visibility, parse_page, to_canonical_json, validate_page,
 };
 use serde_json::json;
 
@@ -33,6 +33,48 @@ fn canonical_form_ignores_key_order_and_float_spelling() {
         to_canonical_json(&a).unwrap(),
         to_canonical_json(&b).unwrap()
     );
+}
+
+#[test]
+fn large_floats_match_what_javascript_prints() {
+    for (float, javascript) in [
+        ("1e16", "10000000000000000"),
+        ("-1e16", "-10000000000000000"),
+        ("1152921504606846976.0", "1152921504606847000"),
+        ("1e19", "10000000000000000000"),
+        ("1e20", "100000000000000000000"),
+        ("1e21", "1e+21"),
+    ] {
+        let canonical = |text: &str| {
+            to_canonical_json(&serde_json::from_str::<serde_json::Value>(text).unwrap()).unwrap()
+        };
+        assert_eq!(canonical(float), canonical(javascript), "{float}");
+    }
+}
+
+#[test]
+fn parsing_does_not_change_the_last_bit_of_a_number() {
+    for text in ["0.20166448829695582", "-1.1119858850822177e+61"] {
+        let value: serde_json::Value = serde_json::from_str(text).unwrap();
+        assert_eq!(to_canonical_json(&value).unwrap().trim_end(), text);
+    }
+}
+
+#[test]
+fn unknown_visibility_and_status_are_kept_and_never_public() {
+    for value in [json!("unlisted"), json!(null), json!({"groups": ["a"]})] {
+        let source = json!({
+            "schemaVersion": 1, "id": "p_1", "title": "T", "slug": "t", "blocks": [],
+            "visibility": value, "status": value
+        });
+        let page = parse_page(&source.to_string()).unwrap();
+        assert!(!page.visibility.is_public());
+        assert_eq!(page.status, Status::Other(value.clone()));
+        assert_eq!(serde_json::to_value(&page).unwrap(), source);
+        let issues = validate_page(&page);
+        assert!(issues.iter().all(|i| i.severity == Severity::Warning));
+        assert_eq!(issues.len(), 2);
+    }
 }
 
 #[test]

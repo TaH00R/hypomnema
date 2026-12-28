@@ -1,0 +1,24 @@
+{
+  "fixtures/pages/linear-model.page.json": {
+    "canonical": "{\n  \"blocks\": [\n    {\n      \"data\": {\n        \"display\": true,\n        \"label\": \"linear-model\",\n        \"latex\": \"\\\\hat{y} = wx + b\"\n      },\n      \"id\": \"b_001\",\n      \"type\": \"equation\",\n      \"version\": 1\n    }\n  ],\n  \"id\": \"p_linear_model\",\n  \"schemaVersion\": 1,\n  \"slug\": \"linear-model\",\n  \"status\": \"draft\",\n  \"title\": \"The linear model\",\n  \"visibility\": \"public\"\n}\n",
+    "issues": "[]"
+  },
+  "fixtures/pages/unknown-block.page.json": {
+    "canonical": "{\n  \"blocks\": [\n    {\n      \"data\": {\n        \"display\": false,\n        \"latex\": \"E = mc^2\"\n      },\n      \"id\": \"b_k3f9\",\n      \"type\": \"equation\",\n      \"version\": 1\n    },\n    {\n      \"data\": {\n        \"nested\": {\n          \"list\": [\n            3,\n            1,\n            2\n          ],\n          \"text\": \"Ünïcödé 数学\"\n        }\n      },\n      \"futureBlockField\": true,\n      \"id\": \"b_x7q2\",\n      \"type\": \"hologram\",\n      \"version\": 4\n    }\n  ],\n  \"futurePageField\": {\n    \"ratio\": 0.1\n  },\n  \"id\": \"p_future\",\n  \"schemaVersion\": 1,\n  \"slug\": \"from-the-future\",\n  \"status\": \"draft\",\n  \"title\": \"From the future\",\n  \"visibility\": \"private\"\n}\n",
+    "issues": "[{\"severity\":\"warning\",\"blockIndex\":1,\"kind\":{\"code\":\"unknownBlockType\",\"kind\":\"hologram\"}}]"
+  },
+  "parity/inputs/defaults.json": {
+    "canonical": "{\n  \"blocks\": [],\n  \"id\": \"p_1\",\n  \"schemaVersion\": 1,\n  \"slug\": \"t\",\n  \"status\": \"draft\",\n  \"title\": \"T\",\n  \"visibility\": \"private\"\n}\n",
+    "issues": "[]"
+  },
+  "parity/inputs/messy.json": {
+    "canonical": "{\n  \"blocks\": [\n    {\n      \"data\": {\n        \"display\": \"yes\",\n        \"label\": 3\n      },\n      \"id\": \"b_1\",\n      \"type\": \"equation\",\n      \"version\": 1\n    },\n    {\n      \"data\": null,\n      \"id\": \"b_1\",\n      \"type\": \"equation\",\n      \"version\": 0\n    },\n    {\n      \"data\": {\n        \"a\": [\n          {\n            \"b\": 3,\n            \"y\": 2\n          }\n        ],\n        \"z\": 1\n      },\n      \"id\": \"\",\n      \"type\": \"equation\",\n      \"version\": 9\n    },\n    {\n      \"data\": [],\n      \"id\": \"b_4\",\n      \"later\": null,\n      \"type\": \"hologram\",\n      \"version\": 1\n    }\n  ],\n  \"escapes\": \"\\u0000\\u001f \\\"\\\\/<script>\",\n  \"id\": \"../x\",\n  \"numbers\": [\n    1,\n    0,\n    10000000000000000,\n    1152921504606847000,\n    10000000000000000000,\n    1e+20,\n    1e+21,\n    1e+300,\n    5e-324,\n    0.1,\n    1.7976931348623157e+308,\n    9007199254740993,\n    18446744073709551615\n  ],\n  \"schemaVersion\": 2,\n  \"slug\": \"Bad Slug\",\n  \"status\": {\n    \"by\": \"é\"\n  },\n  \"title\": \"  \",\n  \"visibility\": \"unlisted\",\n  \"￿\": \"sorts before astral in UTF-8\",\n  \"😀\": \"astral key\"\n}\n",
+    "issues": "[{\"severity\":\"error\",\"blockIndex\":null,\"kind\":{\"code\":\"unsupportedPageVersion\",\"found\":2,\"supported\":1}},{\"severity\":\"error\",\"blockIndex\":null,\"kind\":{\"code\":\"invalidId\",\"id\":\"../x\"}},{\"severity\":\"error\",\"blockIndex\":null,\"kind\":{\"code\":\"emptyTitle\"}},{\"severity\":\"error\",\"blockIndex\":null,\"kind\":{\"code\":\"invalidSlug\",\"slug\":\"Bad Slug\"}},{\"severity\":\"warning\",\"blockIndex\":null,\"kind\":{\"code\":\"unknownVisibility\",\"value\":\"unlisted\"}},{\"severity\":\"warning\",\"blockIndex\":null,\"kind\":{\"code\":\"unknownStatus\",\"value\":{\"by\":\"é\"}}},{\"severity\":\"error\",\"blockIndex\":0,\"kind\":{\"code\":\"invalidField\",\"field\":\"latex\",\"expected\":\"text\"}},{\"severity\":\"error\",\"blockIndex\":0,\"kind\":{\"code\":\"invalidField\",\"field\":\"display\",\"expected\":\"true or false\"}},{\"severity\":\"error\",\"blockIndex\":0,\"kind\":{\"code\":\"invalidField\",\"field\":\"label\",\"expected\":\"text\"}},{\"severity\":\"error\",\"blockIndex\":1,\"kind\":{\"code\":\"duplicateBlockId\",\"id\":\"b_1\"}},{\"severity\":\"error\",\"blockIndex\":1,\"kind\":{\"code\":\"invalidBlockVersion\"}},{\"severity\":\"error\",\"blockIndex\":2,\"kind\":{\"code\":\"invalidId\",\"id\":\"\"}},{\"severity\":\"warning\",\"blockIndex\":2,\"kind\":{\"code\":\"newerBlockVersion\",\"kind\":\"equation\",\"found\":9,\"supported\":1}},{\"severity\":\"warning\",\"blockIndex\":3,\"kind\":{\"code\":\"unknownBlockType\",\"kind\":\"hologram\"}}]"
+  },
+  "parity/inputs/truncated.json": {
+    "error": "invalid source JSON: EOF while parsing a value at line 2 column 0"
+  },
+  "parity/inputs/wrong-type.json": {
+    "error": "invalid source JSON: invalid type: integer `7`, expected a string at line 1 column 39"
+  }
+}

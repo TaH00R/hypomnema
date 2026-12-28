@@ -3,9 +3,6 @@ use serde_json::Value;
 
 use crate::SchemaError;
 
-/// Largest magnitude below which every integer is exact in an `f64`.
-const MAX_EXACT_INTEGER: f64 = 9_007_199_254_740_992.0;
-
 /// Serializes to the single canonical text form, so equal content gives equal bytes.
 pub fn to_canonical_json<T: Serialize>(value: &T) -> Result<String, SchemaError> {
     let mut value = serde_json::to_value(value)?;
@@ -17,15 +14,22 @@ pub fn to_canonical_json<T: Serialize>(value: &T) -> Result<String, SchemaError>
     Ok(text)
 }
 
-/// JavaScript has one number type, so `1.0` comes back from the editor as `1`.
+/// JavaScript has one number type, so `1.0` comes back from the editor as `1` and `1e16` as
+/// `10000000000000000`. Whole floats are rewritten to the integer JavaScript would print:
+/// `Display` gives the same shortest digits padded with zeros. Values beyond 64 bits do not
+/// parse as integers and stay floats on both sides.
 fn normalize_numbers(value: &mut Value) {
     match value {
         Value::Number(number) if number.is_f64() => {
             if let Some(float) = number.as_f64()
                 && float.fract() == 0.0
-                && float.abs() < MAX_EXACT_INTEGER
             {
-                *value = Value::from(float as i64);
+                let digits = float.to_string();
+                if let Ok(integer) = digits.parse::<i64>() {
+                    *value = integer.into();
+                } else if let Ok(integer) = digits.parse::<u64>() {
+                    *value = integer.into();
+                }
             }
         }
         Value::Array(items) => items.iter_mut().for_each(normalize_numbers),

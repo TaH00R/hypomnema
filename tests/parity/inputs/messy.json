@@ -1,0 +1,8 @@
+{"title":"  ","slug":"Bad Slug","id":"../x","schemaVersion":2,"visibility":"unlisted","status":{"by":"é"},
+ "numbers":[1.0,-0.0,1e16,1152921504606846976.0,1e19,1e20,1e21,1e300,5e-324,0.1,1.7976931348623157e308,9007199254740993,18446744073709551615],
+ "\ud83d\ude00":"astral key","\uffff":"sorts before astral in UTF-8","escapes":"\u0000\u001f\u007f\u2028\"\\\/<script>",
+ "blocks":[
+  {"version":1,"type":"equation","id":"b_1","data":{"label":3,"display":"yes"}},
+  {"version":0,"type":"equation","id":"b_1","data":null},
+  {"version":9,"type":"equation","id":"","data":{"z":1,"a":[{"y":2,"b":3}]}},
+  {"version":1,"type":"hologram","id":"b_4","data":[],"later":null}]}

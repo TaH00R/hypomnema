@@ -9,3 +9,6 @@ publish.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+ts-rs = { version = "12.0.1", features = ["serde-json-impl"] }

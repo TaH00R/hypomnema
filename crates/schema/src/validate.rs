@@ -2,8 +2,9 @@ use std::collections::HashSet;
 
 use serde::Serialize;
 
-use crate::{Block, PAGE_SCHEMA_VERSION, Page};
+use crate::{Block, PAGE_SCHEMA_VERSION, Page, Status, Visibility};
 
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "schema.ts"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
@@ -11,6 +12,7 @@ pub enum Severity {
     Warning,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "schema.ts"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, thiserror::Error)]
 #[serde(tag = "code", rename_all = "camelCase")]
 pub enum IssueKind {
@@ -22,6 +24,10 @@ pub enum IssueKind {
     InvalidSlug { slug: String },
     #[error("page title is empty")]
     EmptyTitle,
+    #[error("visibility {value} is not known; it is preserved and the page is treated as private")]
+    UnknownVisibility { value: serde_json::Value },
+    #[error("status {value} is not known; it is preserved")]
+    UnknownStatus { value: serde_json::Value },
     #[error("ID {id:?} is used by more than one block")]
     DuplicateBlockId { id: String },
     #[error("block versions start at 1")]
@@ -41,6 +47,7 @@ pub enum IssueKind {
     },
 }
 
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "schema.ts"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Issue {
@@ -79,6 +86,24 @@ pub fn validate_page(page: &Page) -> Vec<Issue> {
     if !is_valid_slug(&page.slug) {
         page_error(IssueKind::InvalidSlug {
             slug: page.slug.clone(),
+        });
+    }
+
+    let mut page_warning = |kind| {
+        issues.push(Issue {
+            severity: Severity::Warning,
+            block_index: None,
+            kind,
+        });
+    };
+    if let Visibility::Other(value) = &page.visibility {
+        page_warning(IssueKind::UnknownVisibility {
+            value: value.clone(),
+        });
+    }
+    if let Status::Other(value) = &page.status {
+        page_warning(IssueKind::UnknownStatus {
+            value: value.clone(),
         });
     }
 

@@ -265,6 +265,8 @@ Acceptance: a non-programmer can produce this example using only exposed control
 
 ### 6.2 Portable source tree
 
+This is the default layout. When connecting an existing repository or folder, the app detects its structure, suggests where content belongs and lets the author confirm or change it. The chosen layout is saved in the project config, new items are placed automatically, and existing files are never moved or converted without approval.
+
 ```text
 my-education-project/
 ├── hypomnema.config.json

@@ -13,10 +13,14 @@ generated from it, and the UI never writes source files with `JSON.stringify`.
 ### D2. Canonical JSON (2026-12-27)
 UTF-8, object keys sorted, two-space indent, one trailing newline, array order preserved. Whole-number
 floats are written as integers (`1.0` → `1`) because JavaScript cannot tell them apart; otherwise a trip
-through the editor would create false diffs. The integer rewrite stops at 2^53.
+through the editor would create false diffs. Larger whole floats use the digits JavaScript prints
+(`1e16` → `10000000000000000`) while they fit in 64 bits. (Amended 2026-12-29; the rewrite used to stop at 2^53.)
+Integers above 2^53 written by other tools are exact in Rust but not in JavaScript, so the UI must carry
+unknown blocks as JSON text, not parsed objects.
 
 ### D3. Unknown data is preserved (2026-12-27)
 Unknown block types, newer block versions and unknown fields are kept and reported as warnings.
+Unknown `visibility` and `status` values are kept too, and unknown visibility counts as private.
 A page whose `schemaVersion` is newer than the engine is an error: it can be kept, but not safely edited.
 
 ### D4. IDs are opaque and random (2026-12-27)
@@ -29,6 +33,19 @@ A missing `visibility` means `private`, so a mistake hides a page instead of pub
 ### D6. The core does no I/O (2026-12-27)
 Core crates take and return data. Filesystem, network, clock and randomness come through adapters, which
 keeps the same code usable in WASM and in tests.
+
+### D7. Workspaces adapt to the repository (2026-12-29)
+The source tree in scope §6.2 is the default layout, not a requirement. On connecting a repository or folder,
+the engine takes its file list and suggests where lessons, simulations and assets go; the author confirms or
+changes it, and the choice is stored in `hypomnema.config.json` so every author and device shares it.
+- Detection is deterministic rules over paths and file types, in a core crate with no I/O. No AI, works offline.
+- Existing files are never moved, renamed or converted without approval. Conversion creates a new lesson,
+  keeps the original and reports what it could not convert.
+- New items are placed automatically within the chosen layout.
+- Pages refer to each other by ID, so moving a page does not break links.
+- Configured paths are relative, stay inside the repository, and are validated like any other path.
+
+Still to decide in Phase 1: where the config file lives when the workspace is a subfolder.
 
 ## Open
 

@@ -1,0 +1,11 @@
+{
+  "name": "hypomnema",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "build:wasm": "sh scripts/build-wasm.sh",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  }
+}

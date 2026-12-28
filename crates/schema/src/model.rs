@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "schema.ts"))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Page {
@@ -18,6 +19,7 @@ pub struct Page {
     pub extra: Map<String, Value>,
 }
 
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "schema.ts"))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Block {
     pub id: String,
@@ -30,15 +32,27 @@ pub struct Block {
     pub extra: Map<String, Value>,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "schema.ts"))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Visibility {
     #[default]
     Private,
     Public,
+    /// A value this version does not know, kept as written. Never treated as public.
+    #[serde(untagged)]
+    Other(Value),
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+impl Visibility {
+    /// The only check that may decide whether a page is published.
+    pub fn is_public(&self) -> bool {
+        matches!(self, Self::Public)
+    }
+}
+
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "schema.ts"))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Status {
     #[default]
@@ -46,4 +60,7 @@ pub enum Status {
     Ready,
     Reviewed,
     Published,
+    /// A value this version does not know, kept as written.
+    #[serde(untagged)]
+    Other(Value),
 }

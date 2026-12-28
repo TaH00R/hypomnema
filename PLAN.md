@@ -35,7 +35,7 @@ Owners use the §11 split: **A** core/platform, **B** editor/reader. Swap as nee
 
 - [x] **P0.1 Schema seed** (A). `crates/schema`: page and block types, canonical JSON, validation,
       unknown data preserved. *Check:* `cargo test` passes and the crate builds for `wasm32-unknown-unknown`.
-- [ ] **P0.2 WASM bridge** (A). `crates/wasm` exposing parse/validate/canonicalize; generated TypeScript
+- [x] **P0.2 WASM bridge** (A). `crates/wasm` exposing parse/validate/canonicalize; generated TypeScript
       types. *Check:* the same fixtures give byte-identical output from native Rust and from a browser.
 - [ ] **P0.3 Simulation proof** (A). Minimal graph evaluator (parameter, expression, derivative, bounded
       iteration) running gradient descent on `w^2`. *Check:* trajectory matches the closed form
@@ -78,6 +78,14 @@ Task lists are written when a phase starts, using what the previous one taught u
 | 6 Mobile and study | Touch authoring, tablet layout, highlights, notes, offline courses | Real-device authoring survives suspend; personal notes never enter author source |
 | 7 Release | Accessibility, security, performance and platform matrix; docs; three showcase projects | Every §12 item passes or is listed as a known limitation |
 
+Repository layout detection (D7) is spread over these phases:
+
+- Phase 1: configurable folders in the project config; layout detection as pure Rust (file list in, suggested
+  layout out), used on local folders; basic Markdown conversion. *Check:* fixtures for an empty repo, an existing
+  HYPOMNEMA project, a code repo and a notes repo each give the expected suggestion, and no existing file changes.
+- Phase 2: notebook conversion, once code blocks exist.
+- Phase 5: the same detection on GitHub repositories, reviewed before the first commit.
+
 Dependencies that allow overlap: Phase 3's runtime needs only the schema, so it can run beside Phase 2.
 Phase 5's merge logic is pure Rust and can start once Phase 1 fixes the document model.
 
@@ -105,7 +113,7 @@ releases as previews:
 ## Setup still needed
 
 - [ ] Install `webkit2gtk-4.1` on the Linux dev machine (needed for P0.8; not found on 2026-12-27)
-- [ ] Initialise Git and create the GitHub repository
+- [x] Initialise Git and create the GitHub repository
 - [ ] Choose and add a license (MIT proposed in §9)
 - [ ] Check availability of the HYPOMNEMA name before publishing packages
 - [ ] Decide on macOS/iOS hardware and Apple developer account
