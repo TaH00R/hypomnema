@@ -4,7 +4,8 @@ A local-first studio for writing interactive notes, textbooks and courses, and p
 websites. No coding or developer tools required for authors.
 
 **Status: early development.** The web studio can write, preview and save single pages with text,
-headings and equations, and export each one as a web page. There are no workspaces, publishing or simulations yet.
+headings and equations, and export each one as a web page. A simulation engine exists but has no
+interface yet. There are no workspaces or publishing.
 
 - [Product scope](HYPOMNEMA_FULL_SCOPE.md): what we are building
 - [Development plan](PLAN.md): order of work and current tasks
@@ -37,13 +38,15 @@ pnpm test
 
 `cargo test` also regenerates the TypeScript types in `packages/core/src/generated`; commit them with the Rust
 change. If core output changes on purpose, run `UPDATE_GOLDEN=1 cargo test -p hypomnema-wasm` and review the diff
-of `tests/parity/expected.json`.
+of the JSON files in `tests/parity`.
 
 ## Layout
 
 ```text
 apps/studio-web/   the browser editor
+crates/math/       math expressions with exact derivatives
 crates/schema/     source format: types, canonical JSON, validation
+crates/simulation/ bounded, repeatable simulation graphs
 crates/wasm/       browser bindings for the core
 packages/core/     typed TypeScript access to the bindings
 packages/renderer/ turns a page into HTML, for preview and published pages

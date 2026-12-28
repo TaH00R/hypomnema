@@ -37,7 +37,7 @@ Owners use the §11 split: **A** core/platform, **B** editor/reader. Swap as nee
       unknown data preserved. *Check:* `cargo test` passes and the crate builds for `wasm32-unknown-unknown`.
 - [x] **P0.2 WASM bridge** (A). `crates/wasm` exposing parse/validate/canonicalize; generated TypeScript
       types. *Check:* the same fixtures give byte-identical output from native Rust and from a browser.
-- [ ] **P0.3 Simulation proof** (A). Minimal graph evaluator (parameter, expression, derivative, bounded
+- [x] **P0.3 Simulation proof** (A). Minimal graph evaluator (parameter, expression, derivative, bounded
       iteration) running gradient descent on `w^2`. *Check:* trajectory matches the closed form
       `w_n = w_0(1 - 2·lr)^n` within a stated tolerance, and native and WASM agree; a cycle outside an
       iteration node is rejected; the step budget stops a runaway graph.

@@ -3,12 +3,14 @@
 
 use std::{collections::BTreeMap, fs, path::Path};
 
-use hypomnema_wasm::{canonicalize_page, page_issues};
+use hypomnema_wasm::{canonicalize_page, page_issues, run_simulation};
 use serde_json::{Value, json};
+
+const TESTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests");
 
 #[test]
 fn native_output_matches_golden_file() {
-    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests");
+    let tests = Path::new(TESTS);
     let mut results = BTreeMap::<String, Value>::new();
     for dir in ["fixtures/pages", "parity/inputs"] {
         for entry in fs::read_dir(tests.join(dir)).unwrap() {
@@ -24,8 +26,26 @@ fn native_output_matches_golden_file() {
             results.insert(format!("{dir}/{name}"), result);
         }
     }
-    let actual = serde_json::to_string_pretty(&results).unwrap() + "\n";
-    let golden = tests.join("parity/expected.json");
+    compare(&results, "expected.json");
+}
+
+#[test]
+fn native_simulations_match_golden_file() {
+    let dir = Path::new(TESTS).join("fixtures/simulations");
+    let mut results = BTreeMap::<String, Value>::new();
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let graph = fs::read_to_string(&path).unwrap();
+        let output = run_simulation(&graph, "{}").unwrap();
+        let name = path.file_name().unwrap().to_str().unwrap();
+        results.insert(name.to_owned(), output.into());
+    }
+    compare(&results, "simulations.json");
+}
+
+fn compare(results: &BTreeMap<String, Value>, file: &str) {
+    let actual = serde_json::to_string_pretty(results).unwrap() + "\n";
+    let golden = Path::new(TESTS).join("parity").join(file);
     if std::env::var_os("UPDATE_GOLDEN").is_some() {
         fs::write(&golden, &actual).unwrap();
     }

@@ -1,0 +1,17 @@
+{
+  "nodes": [
+    { "id": "x0", "type": "parameter", "value": 0.37, "min": 0, "max": 1 },
+    {
+      "id": "walk",
+      "type": "iteration",
+      "steps": 2000,
+      "states": [{ "id": "x", "initial": "x0", "next": "next" }],
+      "body": [
+        { "id": "next", "type": "expression", "expression": "abs(sin(12.9898*x + 1) * 437.5453) / 29", "inputs": { "x": "x" } },
+        { "id": "mix", "type": "expression", "expression": "exp(-x) * cos(x*pi) + ln(1 + x) * tanh(x) - sqrt(x + 0.1) * tan(x/20) + (x + 1)^1.7", "inputs": { "x": "x" } },
+        { "id": "slope", "type": "derivative", "expression": "exp(-x) * cos(x*pi) + ln(1 + x) * tanh(x) - sqrt(x + 0.1) * tan(x/20) + (x + 1)^x", "variable": "x", "inputs": { "x": "x" } }
+      ],
+      "record": ["x", "mix", "slope"]
+    }
+  ]
+}

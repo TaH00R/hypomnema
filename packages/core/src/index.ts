@@ -1,12 +1,15 @@
 import type { BlockEdit, Issue, Page, PageParts } from "./generated/schema";
+import type { Graph, Output } from "./generated/simulation";
 import init, {
   canonicalizePage,
   joinPage as joinPageJson,
+  runSimulation as runSimulationJson,
   splitPage as splitPageJson,
   validatePage as validatePageJson,
 } from "./wasm/hypomnema_wasm.js";
 
 export type * from "./generated/schema";
+export type * as simulation from "./generated/simulation";
 export type { JsonValue } from "./generated/serde_json/JsonValue";
 
 let loading: Promise<unknown> | undefined;
@@ -42,6 +45,11 @@ export function splitPage(source: string): PageParts {
 /** Puts a page back together and returns canonical source text. */
 export function joinPage(page: string, title: string, blocks: BlockEdit[]): string {
   return joinPageJson(page, title, JSON.stringify(blocks));
+}
+
+/** Runs a simulation. Throws an `Error` with a readable message if it cannot run. */
+export function runSimulation(graph: Graph, parameters: Record<string, number> = {}): Output {
+  return JSON.parse(runSimulationJson(JSON.stringify(graph), JSON.stringify(parameters))) as Output;
 }
 
 function asText(page: Page | string): string {

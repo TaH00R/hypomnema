@@ -1,0 +1,18 @@
+{
+  "nodes": [
+    { "id": "start", "type": "parameter", "value": 5, "min": -10, "max": 10 },
+    { "id": "lr", "type": "parameter", "value": 0.1, "min": 0, "max": 2 },
+    {
+      "id": "descent",
+      "type": "iteration",
+      "steps": 50,
+      "states": [{ "id": "w", "initial": "start", "next": "updated" }],
+      "body": [
+        { "id": "updated", "type": "expression", "expression": "w - lr * slope", "inputs": { "w": "w", "lr": "lr", "slope": "gradient" } },
+        { "id": "gradient", "type": "derivative", "expression": "w^2", "variable": "w", "inputs": { "w": "w" } },
+        { "id": "loss", "type": "expression", "expression": "w^2", "inputs": { "w": "w" } }
+      ],
+      "record": ["w", "loss"]
+    }
+  ]
+}

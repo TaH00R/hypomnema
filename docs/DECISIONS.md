@@ -64,11 +64,22 @@ Node. Rust plans a build (which pages, links, navigation) and never produces pag
 - Equations are rendered to HTML and MathML at build time. Published text pages need no JavaScript.
 - The renderer reads parsed JSON, so it may round integers beyond 2^53; it must never be used to write source.
 
+### D10. Simulation math is the same code on every platform (2026-12-29)
+Settles Q3. Simulation code uses `libm` with its `arch` feature off, never `f64::sin` and friends, so native and
+WASM results match to the last bit; tests require exact equality, not a tolerance. Tolerances apply only against
+textbook formulas: gradient descent on `w^2` stays within a relative error of `(n + 1) * 1e-15` after `n` steps.
+- Derivatives are exact (forward-mode automatic differentiation), not finite differences.
+- Repetition exists only as an iteration node with a fixed step count. Any other loop is rejected.
+- A run has a budget of operations and recorded values. Exceeding it is an error.
+- When a value overflows inside an iteration, the steps before it are kept and the stop is reported, so authors
+  can show divergence. No output ever contains NaN or infinity.
+
+The graph format itself is a prototype. Settle it, with unknown-node preservation, when Phase 3 starts.
+
 ## Open
 
 | # | Question | Leaning | Settled by |
 | --- | --- | --- | --- |
-| Q3 | How do we get matching floats on native and WASM? | Use the pure-Rust `libm` crate on both, never `f64::sin` and friends in simulation code; still state tolerances | P0.3 |
 | Q4 | Tauri 2 or 3? | 2, as scoped. The registry listed 3.0.0-alpha.7 on 2026-12-27; do not build on an alpha. | P0.8 |
 | Q5 | Which GitHub auth flow and permissions? | GitHub App plus small broker; verify against current docs first | P0.6 |
 | Q6 | `gix` or `git2`? | Undecided. Compare push, auth and Android builds. | Phase 5 |

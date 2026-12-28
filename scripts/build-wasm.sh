@@ -7,5 +7,5 @@ if [ "$(.tools/bin/wasm-bindgen --version 2>/dev/null)" != "wasm-bindgen $versio
   cargo install wasm-bindgen-cli --version "$version" --locked --root .tools
 fi
 cargo build -p hypomnema-wasm --release --target wasm32-unknown-unknown --locked
-.tools/bin/wasm-bindgen --target web --out-dir packages/core/src/wasm \
+.tools/bin/wasm-bindgen --target web --remove-name-section --out-dir packages/core/src/wasm \
   target/wasm32-unknown-unknown/release/hypomnema_wasm.wasm
