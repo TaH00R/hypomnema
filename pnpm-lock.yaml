@@ -286,6 +286,25 @@ importers:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)
 
+  packages/sandbox:
+    dependencies:
+      pyodide:
+        specifier: ^314.0.8
+        version: 314.0.8
+    devDependencies:
+      '@playwright/test':
+        specifier: 1.66.1
+        version: 1.66.1
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vite:
+        specifier: 8.4.6
+        version: 8.4.6(@types/node@26.6.12)
+
 packages:
 
   '@blazediff/core@1.10.0':
@@ -580,6 +599,9 @@ packages:
 
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
+
+  '@types/emscripten@1.41.6':
+    resolution: {integrity: sha512-uN+9i8bFT5CUcZfyIEYDrSueACEyKGbUs5kC/72DGlZZoinh84sJfVV0i8UOJD1asdzkvLPBRrKs41kZ8MdEXg==}
 
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
@@ -1007,6 +1029,10 @@ packages:
 
   prosemirror-view@1.46.0:
     resolution: {integrity: sha512-roml193dTwXi1JHxLjCWSxqrA1WEquhCE3czpXbOYwDOl0GKFXRBOZUq88tB/FxaVodDPukMF5BV62yjjnVisA==}
+
+  pyodide@314.0.8:
+    resolution: {integrity: sha512-74Wq1kXOC+CCEzAfxuRAO701nAcCMLjf8NrwvWpu8S41dVMXwXmLQ05dYB+F4e46AdnGo0oq7YHSVUpHsoarLQ==}
+    engines: {node: '>=18.0.0'}
 
   react-dom@19.3.1:
     resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
@@ -1443,6 +1469,8 @@ snapshots:
 
   '@types/deep-eql@4.0.2': {}
 
+  '@types/emscripten@1.41.6': {}
+
   '@types/estree@1.0.11': {}
 
   '@types/node@26.6.12':
@@ -1827,6 +1855,14 @@ snapshots:
       prosemirror-model: 1.26.0
       prosemirror-state: 1.4.4
       prosemirror-transform: 1.14.0
+
+  pyodide@314.0.8:
+    dependencies:
+      '@types/emscripten': 1.41.6
+      ws: 8.23.4
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
 
   react-dom@19.3.1(react@19.3.1):
     dependencies:

@@ -1,0 +1,157 @@
+<!doctype html>
+<!--
+  Runs one untrusted snippet. Loaded by src/index.ts in an iframe with sandbox="allow-scripts",
+  which gives this document an origin of its own with no storage and no access to the page.
+  The policy below blocks all network access and is inherited by the worker.
+  The snippet itself only ever runs in the worker, never in this document.
+  Kept as a single hand-written file so that any plain static host can serve it.
+-->
+<meta charset="utf-8" />
+<meta
+  http-equiv="Content-Security-Policy"
+  content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:"
+/>
+<title>Code sandbox</title>
+
+<script type="text/plain" id="worker">
+  const send = self.postMessage.bind(self);
+  const write = (stream, text) => send({ type: "output", stream, text });
+
+  function show(value) {
+    if (typeof value === "string") return value;
+    if (typeof value === "function" || value instanceof Error) return String(value);
+    try {
+      return JSON.stringify(value) ?? String(value);
+    } catch {
+      return String(value);
+    }
+  }
+
+  async function runJavaScript(code) {
+    for (const [name, stream] of Object.entries({
+      log: "stdout",
+      info: "stdout",
+      debug: "stdout",
+      warn: "stderr",
+      error: "stderr",
+    })) {
+      console[name] = (...values) => write(stream, values.map(show).join(" ") + "\n");
+    }
+    const AsyncFunction = (async () => {}).constructor;
+    send({ type: "started" });
+    const value = await new AsyncFunction(code)();
+    return value === undefined ? undefined : show(value);
+  }
+
+  const PYTHON_RUNNER = `
+async def run(code):
+    import sys
+    from pyodide.code import eval_code_async
+    try:
+        value = await eval_code_async(code, {"__name__": "__main__"}, filename="example.py")
+        return None if value is None else repr(value)
+    finally:
+        sys.stdout.flush()
+        sys.stderr.flush()
+run
+`;
+
+  /** Starts Python from files the page already fetched, because nothing can be fetched here. */
+  async function runPython(code, files) {
+    const importFile = (name) =>
+      import(URL.createObjectURL(new Blob([files[name]], { type: "text/javascript" })));
+    const blockedFetch = self.fetch;
+    self.fetch = async (url) => {
+      const name = String(url).split("/").pop();
+      const type = name.endsWith(".wasm") ? "application/wasm" : "application/octet-stream";
+      return new Response(files[name], { headers: { "Content-Type": type } });
+    };
+    const { loadPyodide } = await importFile("pyodide.mjs");
+    const { default: createPyodideModule } = await importFile("pyodide.asm.mjs");
+    const pyodide = await loadPyodide({
+      indexURL: "https://sandbox.invalid/",
+      createPyodideModule,
+    });
+    self.fetch = blockedFetch;
+
+    for (const [stream, set] of [
+      ["stdout", "setStdout"],
+      ["stderr", "setStderr"],
+    ]) {
+      const decoder = new TextDecoder();
+      pyodide[set]({
+        write(bytes) {
+          write(stream, decoder.decode(bytes, { stream: true }));
+          return bytes.length;
+        },
+      });
+    }
+    pyodide.setStdin({ error: true });
+    const run = pyodide.runPython(PYTHON_RUNNER);
+    send({ type: "started" });
+    try {
+      return await run(code);
+    } catch (error) {
+      // Hide the frames that belong to this file and Pyodide.
+      const lines = String(error.message).split("\n");
+      const first = lines.findIndex((line) => line.includes('File "example.py"'));
+      throw first > 0 ? [lines[0], ...lines.slice(first)].join("\n").trimEnd() : error;
+    }
+  }
+
+  self.onmessage = async ({ data }) => {
+    self.onmessage = null;
+    try {
+      const run = data.language === "python" ? runPython : runJavaScript;
+      send({ type: "finished", result: await run(data.code, data.files) });
+    } catch (error) {
+      send({ type: "failed", error: String(error) });
+    }
+  };
+</script>
+
+<script>
+  "use strict";
+  // Refuse to do anything if opened directly, where this would be the site's own origin.
+  if (self.origin === "null" && parent !== self) {
+    const tell = (message) => parent.postMessage(message, "*");
+
+    self.onmessage = ({ data, source }) => {
+      if (source !== parent) return;
+      self.onmessage = null;
+      const code = document.getElementById("worker").textContent;
+      const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+      // Not a module worker: Chromium cannot start one from a blob in a sandboxed frame.
+      const worker = new Worker(url);
+      let left = data.maxOutput;
+
+      // The snippet can send anything it likes, so check shapes and count everything.
+      worker.onmessage = ({ data: message }) => {
+        const type = message?.type;
+        const text = type === "output" ? message.text : type === "failed" ? message.error : message?.result;
+        const used = typeof text === "string" ? text.length : 0;
+        if (type === "output" && used > 0) {
+          const stream = message.stream === "stderr" ? "stderr" : "stdout";
+          tell({ type, stream, text: text.slice(0, left) });
+        } else if (used <= left && type === "finished") {
+          tell({ type, result: used > 0 ? text : undefined });
+        } else if (used <= left && type === "failed") {
+          tell({ type, error: used > 0 ? text : "unknown error" });
+        } else if (type === "started") {
+          tell({ type });
+        }
+        left -= used + 1;
+        if (left < 0) {
+          worker.terminate();
+          tell({ type: "tooMuchOutput" });
+        }
+      };
+      worker.onerror = (event) => {
+        event.preventDefault();
+        tell({ type: "failed", error: event.message || "the code could not be started" });
+      };
+      worker.postMessage({ language: data.language, code: data.code, files: data.files });
+    };
+    tell({ type: "ready" });
+  }
+</script>

@@ -76,6 +76,18 @@ textbook formulas: gradient descent on `w^2` stays within a relative error of `(
 
 The graph format itself is a prototype. Settle it, with unknown-node preservation, when Phase 3 starts.
 
+### D11. Code runs in a sandboxed frame, inside a worker (2026-12-29)
+`packages/sandbox` runs JavaScript and Python (Pyodide) examples. It works from a plain static host, without
+cross-origin isolation headers. Each part has one job:
+- The iframe has `sandbox="allow-scripts"` and never `allow-same-origin`, so it has no access to site storage.
+- Its own content security policy blocks the network, and the worker inherits it. The site fetches the Python
+  files (about 13 MB, self-hosted) and passes them in.
+- The snippet runs only in the worker, so an endless loop cannot freeze the page. Removing the frame ends it.
+- Time limits are kept by the site and output limits by the frame, both out of the snippet's reach.
+- Every run starts from nothing. A classic worker is used because Chromium cannot start a module worker here.
+
+`sandbox.html` is a separate file, not `srcdoc`, because `srcdoc` would inherit the policy of the host page.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

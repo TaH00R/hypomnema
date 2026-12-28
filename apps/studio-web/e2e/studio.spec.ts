@@ -1,6 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { content, exported, fixture, latex, open, saved } from "./helpers";
 
+test("the studio cannot run injected scripts or contact other sites", async ({ page }) => {
+  const outcome = await page.evaluate(async () => {
+    const script = document.createElement("script");
+    script.textContent = "window.injected = true";
+    document.head.append(script);
+    const contact = await fetch("https://example.com/").then(() => "reached", () => "blocked");
+    return { injected: "injected" in window, contact };
+  });
+  expect(outcome).toEqual({ injected: false, contact: "blocked" });
+});
+
 test.beforeEach(async ({ page }) => {
   page.on("pageerror", (error) => {
     throw error;

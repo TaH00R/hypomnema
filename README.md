@@ -10,6 +10,7 @@ interface yet. There are no workspaces or publishing.
 - [Product scope](HYPOMNEMA_FULL_SCOPE.md): what we are building
 - [Development plan](PLAN.md): order of work and current tasks
 - [Decisions](docs/DECISIONS.md): technical choices and open questions
+- [Threat model](docs/THREAT_MODEL.md): what we defend against, how, and which test covers it
 
 ## Development
 
@@ -19,8 +20,10 @@ First-time setup:
 
 ```sh
 pnpm install
-pnpm --filter @hypomnema/core exec playwright install chromium
+pnpm --filter @hypomnema/core exec playwright install chromium firefox webkit
 ```
+
+WebKit does not start on every Linux; run `BROWSERS=chromium,firefox pnpm test` there. CI covers all three.
 
 Run the studio with `pnpm build:wasm && pnpm dev`, then open the address it prints.
 
@@ -49,6 +52,7 @@ crates/schema/     source format: types, canonical JSON, validation
 crates/simulation/ bounded, repeatable simulation graphs
 crates/wasm/       browser bindings for the core
 packages/core/     typed TypeScript access to the bindings
+packages/sandbox/  runs JavaScript and Python examples in isolation
 packages/renderer/ turns a page into HTML, for preview and published pages
 tests/parity/      native output that the browser must reproduce exactly
 tests/fixtures/    sample source files shared by all implementations

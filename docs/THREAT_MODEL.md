@@ -1,0 +1,41 @@
+# Threat model
+
+Who we defend against: someone who writes a page, project or course that another person opens; someone who tricks
+a user into pasting or importing content; and a website that tries to use the studio or the GitHub broker.
+We do not defend against malware on the user's device, malicious browser extensions, or authors attacking themselves.
+
+What must be protected: an author's unpublished pages, their GitHub access, a reader's notes, and the integrity of
+published pages.
+
+"Planned" means the feature does not exist yet; the named test must exist before it ships.
+
+| # | Boundary | What could go wrong | Control | Test |
+| --- | --- | --- | --- | --- |
+| 1 | Opening a page file | Malformed or hostile JSON corrupts work or crashes the studio | Rust parses it (nesting limited by `serde_json`); replacing a saved page asks first | `studio.spec.ts`: broken file; `page.rs` |
+| 2 | Opening a file or project of extreme size | The tab runs out of memory | Planned: size limits before parsing | Phase 1 import tests |
+| 3 | Project paths and layout config (D7) | `../` or links write outside the project | IDs and slugs cannot hold separators. Planned: relative paths only, links resolved before use | `page.rs`: problems; Phase 1 path tests |
+| 4 | Pasting HTML | Pasted markup claims to be a block and breaks saving or adds script | Editor keeps only known nodes; claimed block source must be read back by Rust | `studio.spec.ts`: paste and cut. Hostile paste: Phase 1 |
+| 5 | Showing page content in the studio and on sites | Script or links hidden in text, titles or formulas | React escaping; KaTeX with `trust` off and size limited; no raw HTML blocks | `render.spec.ts`: never treated as HTML |
+| 6 | A rendering flaw in the studio | Injected script reads pages or tokens | Security policy: own scripts only, own server only | `studio.spec.ts`: injected scripts |
+| 7 | A saved web page | It tracks readers or loads code | No scripts; policy blocks all network | `render.spec.ts`: no requests |
+| 8 | SVG, images and embeds | Script inside SVG, tracking images | Planned: sanitize SVG, show it as an image, no remote images by default | Phase 2 asset tests |
+| 9 | Running code examples | Reads pages or tokens, contacts servers, freezes the tab | D11: opaque origin, no network, worker, time and output limits; runs only on request | `sandbox.spec.ts` |
+| 10 | Running simulations | Endless or huge work | No general code; fixed step counts and a budget (D10) | `graph.rs`: runaway; `simulation.test.ts` |
+| 11 | Two tabs or devices | Newer work is overwritten | Revision check on every save | `studio.spec.ts`: stale tab |
+| 12 | Publishing | A private page goes public | Private by default, unknown visibility counts as private, publishing is a separate step that lists files | `page.rs`: visibility; Phase 4 export tests |
+| 13 | Studio to GitHub broker | Another site acts as the user (CSRF), replayed logins, open redirects | Planned: same-site cookies, single-use `state`, fixed redirect list, origin check | P0.6 broker tests |
+| 14 | Broker to GitHub | Broker reaches repositories or hosts it should not | Planned: fixed GitHub host, short-lived tokens for one repository, access checked on every call, size limits | P0.6 broker tests |
+| 15 | Broker secrets and logs | App key or page content leaks | Planned: secrets only from the environment; logs hold no bodies or tokens | P0.6 log test |
+| 16 | Content from a shared repository | A co-author's commit attacks the studio | Treated exactly like an opened file (1 to 5) | Phase 5 import tests |
+| 17 | Page content to native commands | Content calls file or process commands in the desktop or mobile app | Planned: few narrow commands, validated paths, no access from the sandbox frame or remote pages | P0.8 command tests |
+| 18 | Our own builds | A bad dependency or CI action | Lockfiles, actions pinned by commit, read-only CI token. Planned: dependency audit | CI; Phase 7 audit |
+
+## Known limits
+
+- A snippet can use a lot of memory and processor time until its time limit. Browsers offer no smaller limit.
+- Code isolation relies on the browser's sandbox. A browser flaw could break it; keeping browsers updated is the
+  only defence we can offer.
+- Other sites on the same `user.github.io` address share storage with the studio. The hosted studio therefore
+  needs its own domain, and this must be settled before GitHub access is stored anywhere.
+- Marking a page private keeps it off the site, not out of a public repository.
+- Answers to quizzes and hidden solutions are visible in a site's files.

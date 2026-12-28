@@ -50,13 +50,13 @@ Owners use the §11 split: **A** core/platform, **B** editor/reader. Swap as nee
 - [ ] **P0.6 GitHub auth proof** (A). Read current official docs, then build the smallest broker that
       connects a GitHub App and commits one file to a test repository. *Check:* commit appears; a stale base
       commit is refused; no secret reaches the browser. Record endpoints and permissions in DECISIONS.
-- [ ] **P0.7 Execution sandbox proof** (B). Run JS and Pyodide in a sandboxed opaque-origin frame plus
+- [x] **P0.7 Execution sandbox proof** (B). Run JS and Pyodide in a sandboxed opaque-origin frame plus
       worker. *Check:* snippet cannot read studio storage or reach the network, and an infinite loop is
       killed by terminating the worker, all served from a plain static host.
 - [ ] **P0.8 Native shells** (A). Tauri app hosting the studio on Linux, then Android; Windows/macOS via CI.
       *Check:* the P0.5 page opens and saves on Linux and one Android device. Decide how macOS and iOS
       will be built and tested, or record them as not covered.
-- [ ] **P0.9 Threat model** (both). `docs/THREAT_MODEL.md` covering imports, rendering, execution, auth and
+- [x] **P0.9 Threat model** (both). `docs/THREAT_MODEL.md` covering imports, rendering, execution, auth and
       native IPC. *Check:* every trust boundary names a control and the test that will cover it.
 
 **Gate:** P0.2–P0.7 answered with running code; format and renderer boundary written down. If a
@@ -112,7 +112,7 @@ releases as previews:
 
 ## Setup still needed
 
-- [ ] Install `webkit2gtk-4.1` on the Linux dev machine (needed for P0.8; not found on 2026-12-27)
+- [x] Install `webkit2gtk-4.1` on the Linux dev machine (needed for P0.8)
 - [x] Initialise Git and create the GitHub repository
 - [ ] Choose and add a license (MIT proposed in §9)
 - [ ] Check availability of the HYPOMNEMA name before publishing packages

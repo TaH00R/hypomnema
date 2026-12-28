@@ -49,5 +49,5 @@ jobs:
           restore-keys: tools-${{ runner.os }}-
       - run: pnpm build:wasm
       - run: pnpm typecheck
-      - run: pnpm --filter @hypomnema/core exec playwright install --with-deps chromium
+      - run: pnpm --filter @hypomnema/core exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test
