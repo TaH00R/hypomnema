@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "katex/dist/katex.min.css";
+import "@hypomnema/renderer/page.css";
 import "./style.css";
 import { App } from "./App";
 

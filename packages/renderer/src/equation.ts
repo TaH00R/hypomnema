@@ -1,0 +1,12 @@
+import katex from "katex";
+
+export type RenderedEquation = { html: string } | { error: string };
+
+export function renderEquation(latex: string, display: boolean): RenderedEquation {
+  try {
+    // KaTeX escapes its input; `trust` stays off so formulas cannot add links or HTML.
+    return { html: katex.renderToString(latex, { displayMode: display, trust: false }) };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}

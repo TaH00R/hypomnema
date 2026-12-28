@@ -1,23 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { readFile } from "node:fs/promises";
-
-const fixture = (name: string) =>
-  readFile(new URL(`../../../tests/fixtures/pages/${name}.page.json`, import.meta.url), "utf8");
-
-const content = (page: Page) => page.getByRole("textbox", { name: "Page content" });
-const latex = (page: Page) => page.getByRole("textbox", { name: "Equation (LaTeX)" });
-const saved = (page: Page) => expect(page.getByRole("status")).toHaveText("Saved on this device");
-
-async function open(page: Page, source: string) {
-  const file = { name: "x.page.json", mimeType: "application/json", buffer: Buffer.from(source) };
-  await page.getByLabel("Open file…").setInputFiles(file);
-}
-
-async function exported(page: Page) {
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export" }).click();
-  return readFile(await (await download).path(), "utf8");
-}
+import { expect, test } from "@playwright/test";
+import { content, exported, fixture, latex, open, saved } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   page.on("pageerror", (error) => {

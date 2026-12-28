@@ -1,20 +1,17 @@
+import { renderEquation } from "@hypomnema/renderer";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import katex from "katex";
 import { useEffect, useId, useMemo, useRef } from "react";
-import { errorText } from "./autosave";
 
 export function EquationView({ node, editor, updateAttributes }: NodeViewProps) {
-  const { latex, label } = node.attrs as { latex: string; label: string };
+  const { latex, label, display } = node.attrs as {
+    latex: string;
+    label: string;
+    display: boolean;
+  };
   const input = useRef<HTMLTextAreaElement>(null);
   const errorId = useId();
-  const result = useMemo(() => {
-    try {
-      // KaTeX escapes its input; `trust` stays off so formulas cannot add links or HTML.
-      return { html: katex.renderToString(latex, { displayMode: true, trust: false }) };
-    } catch (error) {
-      return { error: errorText(error) };
-    }
-  }, [latex]);
+  const result = useMemo(() => renderEquation(latex, display), [latex, display]);
+  const error = "error" in result ? result.error : undefined;
 
   useEffect(() => {
     // No source means it was just inserted, not loaded with the page.
@@ -25,19 +22,19 @@ export function EquationView({ node, editor, updateAttributes }: NodeViewProps) 
     <NodeViewWrapper className="block equation" contentEditable={false}>
       {latex.trim() === "" ? (
         <p className="hint">Type a formula below, for example \frac{"{a}{b}"}</p>
-      ) : result.html ? (
+      ) : "html" in result ? (
         <div dangerouslySetInnerHTML={{ __html: result.html }} />
       ) : (
         <p className="error" id={errorId}>
-          {result.error}
+          {error}
         </p>
       )}
       <div className="fields">
         <textarea
           ref={input}
           aria-label="Equation (LaTeX)"
-          aria-invalid={Boolean(result.error)}
-          aria-describedby={result.error ? errorId : undefined}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
           rows={1}
           spellCheck={false}
           readOnly={!editor.isEditable}

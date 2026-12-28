@@ -1,0 +1,46 @@
+{
+  "blocks": [
+    {
+      "data": {
+        "text": [
+          {
+            "text": "<img src=x onerror=alert(1)></p><script>alert(2)</script> & \"quotes\""
+          }
+        ]
+      },
+      "id": "b_1",
+      "type": "paragraph",
+      "version": 1
+    },
+    {
+      "data": {
+        "display": true,
+        "latex": "\\href{javascript:alert(3)}{x} \\text{<script>alert(4)</script>}"
+      },
+      "id": "b_2",
+      "type": "equation",
+      "version": 1
+    },
+    {
+      "data": {
+        "display": false,
+        "latex": "\\frac{</code><script>alert(5)</script>"
+      },
+      "id": "b_3",
+      "type": "equation",
+      "version": 1
+    },
+    {
+      "data": null,
+      "id": "b_4",
+      "type": "<script>alert(6)</script>",
+      "version": 1
+    }
+  ],
+  "id": "p_hostile",
+  "schemaVersion": 1,
+  "slug": "hostile-text",
+  "status": "draft",
+  "title": "</title><script>alert(7)</script>",
+  "visibility": "private"
+}

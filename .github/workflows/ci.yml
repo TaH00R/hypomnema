@@ -41,6 +41,12 @@ jobs:
           rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
           rustup default stable
       - run: pnpm install --frozen-lockfile
+      # Compiling the wasm-bindgen CLI takes two minutes. build-wasm.sh replaces it if the version changed.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: tools-${{ runner.os }}-
       - run: pnpm build:wasm
       - run: pnpm typecheck
       - run: pnpm --filter @hypomnema/core exec playwright install --with-deps chromium

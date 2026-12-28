@@ -55,11 +55,19 @@ The editor shows a block as an uneditable placeholder whenever it cannot represe
 newer versions, unknown marks or malformed data. Saving goes through `split_page`/`join_page`, which change only
 the fields the editor names, so unknown fields survive.
 
+### D9. One TypeScript renderer, run wherever the page is built (2026-12-29)
+Settles Q1. `packages/renderer` turns a page into HTML for the studio preview, for export in the browser and for
+Node. Tests check that Node and the browser give identical bytes and that the preview has the same markup.
+CI builds will use Node; the desktop and mobile apps run the renderer in their own webview, so they do not need
+Node. Rust plans a build (which pages, links, navigation) and never produces page HTML itself.
+- Renderer code uses no effects, browser APIs, clock or random values, so output depends only on the page.
+- Equations are rendered to HTML and MathML at build time. Published text pages need no JavaScript.
+- The renderer reads parsed JSON, so it may round integers beyond 2^53; it must never be used to write source.
+
 ## Open
 
 | # | Question | Leaning | Settled by |
 | --- | --- | --- | --- |
-| Q1 | Where does static rendering run? | TypeScript renderer everywhere: Node in CI, the app's own webview on desktop/web. Rust plans the build and supplies page data. | P0.4 |
 | Q3 | How do we get matching floats on native and WASM? | Use the pure-Rust `libm` crate on both, never `f64::sin` and friends in simulation code; still state tolerances | P0.3 |
 | Q4 | Tauri 2 or 3? | 2, as scoped. The registry listed 3.0.0-alpha.7 on 2026-12-27; do not build on an alpha. | P0.8 |
 | Q5 | Which GitHub auth flow and permissions? | GitHub App plus small broker; verify against current docs first | P0.6 |

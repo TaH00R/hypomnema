@@ -3,8 +3,8 @@
 A local-first studio for writing interactive notes, textbooks and courses, and publishing them as static
 websites. No coding or developer tools required for authors.
 
-**Status: early development.** The web studio can write, save and export single pages with text,
-headings and equations. There are no workspaces, publishing or simulations yet.
+**Status: early development.** The web studio can write, preview and save single pages with text,
+headings and equations, and export each one as a web page. There are no workspaces, publishing or simulations yet.
 
 - [Product scope](HYPOMNEMA_FULL_SCOPE.md): what we are building
 - [Development plan](PLAN.md): order of work and current tasks
@@ -46,6 +46,7 @@ apps/studio-web/   the browser editor
 crates/schema/     source format: types, canonical JSON, validation
 crates/wasm/       browser bindings for the core
 packages/core/     typed TypeScript access to the bindings
+packages/renderer/ turns a page into HTML, for preview and published pages
 tests/parity/      native output that the browser must reproduce exactly
 tests/fixtures/    sample source files shared by all implementations
 docs/              decisions and design notes

@@ -1,11 +1,13 @@
-import { joinPage, splitPage, validatePage } from "@hypomnema/core";
+import { joinPage, parsePage, splitPage, validatePage, type Page } from "@hypomnema/core";
+import { PageView } from "@hypomnema/renderer";
 import type { Node } from "@tiptap/pm/model";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Autosave, type SaveStatus } from "./autosave";
+import { Autosave, errorText, type SaveStatus } from "./autosave";
 import { blockToNode, docToEdits } from "./blocks";
 import { extensions } from "./extensions";
 import { putPage, type StoredPage } from "./store";
+import { buildWebPage } from "./webPage";
 
 interface Props {
   stored: StoredPage;
@@ -19,6 +21,8 @@ export function PageEditor({ stored, onSaved, onReady }: Props) {
   const [title, setTitle] = useState(stored.title);
   const [source, setSource] = useState(stored.source);
   const [status, setStatus] = useState<SaveStatus>({ state: "saved" });
+  const [preview, setPreview] = useState<Page>();
+  const [exportError, setExportError] = useState<string>();
   const issues = useMemo(() => validatePage(source), [source]);
   const readOnly = issues.some((issue) => issue.kind.code === "unsupportedPageVersion");
 
@@ -77,20 +81,29 @@ export function PageEditor({ stored, onSaved, onReady }: Props) {
     };
   }, []);
 
-  const exportPage = () => {
-    const url = URL.createObjectURL(new Blob([build()], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${stored.id}.page.json`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const exportSource = () => download(`${stored.id}.page.json`, "application/json", build());
+  const exportWebPage = async () => {
+    try {
+      setExportError(undefined);
+      const page = parsePage(build());
+      download(`${page.slug || page.id}.html`, "text/html", await buildWebPage(page));
+    } catch (error) {
+      setExportError(errorText(error));
+    }
   };
 
   return (
     <main>
       <div className="bar">
-        <Toolbar editor={editor} disabled={readOnly} />
-        <button onClick={exportPage}>Export</button>
+        <Toolbar editor={editor} disabled={readOnly || preview !== undefined} />
+        <button
+          aria-pressed={preview !== undefined}
+          onClick={() => setPreview(preview ? undefined : parsePage(build()))}
+        >
+          Preview
+        </button>
+        <button onClick={exportSource}>Export</button>
+        <button onClick={() => void exportWebPage()}>Save as web page</button>
         <span role="status" className={status.state === "failed" ? "error" : "hint"}>
           {status.state === "saved" && (readOnly ? "Read only" : "Saved on this device")}
           {status.state === "saving" && "Saving…"}
@@ -112,7 +125,13 @@ export function PageEditor({ stored, onSaved, onReady }: Props) {
           </ul>
         </details>
       )}
-      <article>
+      {exportError && (
+        <p role="alert" className="error">
+          Web page not saved: {exportError}
+        </p>
+      )}
+      {preview && <PageView page={preview} />}
+      <article className="editor" hidden={preview !== undefined}>
         <input
           className="title"
           aria-label="Page title"
@@ -129,6 +148,15 @@ export function PageEditor({ stored, onSaved, onReady }: Props) {
       </article>
     </main>
   );
+}
+
+function download(name: string, type: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 const STYLES = [
