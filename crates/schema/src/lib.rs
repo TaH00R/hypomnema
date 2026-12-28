@@ -3,10 +3,12 @@
 //! This crate performs no I/O. See `docs/DECISIONS.md` (D1-D5) for the rules it implements.
 
 mod canonical;
+mod edit;
 mod model;
 mod validate;
 
 pub use canonical::to_canonical_json;
+pub use edit::{BlockEdit, PageParts, join_page, split_page};
 pub use model::{Block, Page, Status, Visibility};
 pub use validate::{Issue, IssueKind, Severity, validate_page};
 

@@ -44,7 +44,7 @@ Owners use the §11 split: **A** core/platform, **B** editor/reader. Swap as nee
 - [ ] **P0.4 Shared renderer** (B). Render the P0.5 page in preview and to static HTML from one React
       component set, including KaTeX at build time. *Check:* equal normalized HTML from both paths, page
       readable with JS disabled, and a written answer to open question Q1.
-- [ ] **P0.5 Editor proof** (B). `apps/studio-web` with Tiptap: paragraph, heading, equation, and an opaque
+- [x] **P0.5 Editor proof** (B). `apps/studio-web` with Tiptap: paragraph, heading, equation, and an opaque
       block for unknown types; saves to IndexedDB. *Check:* edit, reload, get the same page; the
       `unknown-block` fixture survives an edit elsewhere on the page.
 - [ ] **P0.6 GitHub auth proof** (A). Read current official docs, then build the smallest broker that

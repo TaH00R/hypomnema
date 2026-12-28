@@ -5,6 +5,7 @@
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "build:wasm": "sh scripts/build-wasm.sh",
+    "dev": "pnpm --filter @hypomnema/studio-web dev",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test"
   }

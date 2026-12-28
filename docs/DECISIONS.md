@@ -47,12 +47,19 @@ changes it, and the choice is stored in `hypomnema.config.json` so every author 
 
 Still to decide in Phase 1: where the config file lives when the workspace is a subfolder.
 
+### D8. Rich text is a list of styled runs (2026-12-29)
+Settles Q2. Text inside a block is `[{"text": "Hello", "marks": [{"type": "bold"}]}]`; `marks` is left out when
+empty, a line break is `\n`, and marks are objects so that links can carry a target later. Tiptap's own JSON is
+never stored. Heading levels run from 2 to 6 because the page title is level 1.
+The editor shows a block as an uneditable placeholder whenever it cannot represent it exactly: unknown types,
+newer versions, unknown marks or malformed data. Saving goes through `split_page`/`join_page`, which change only
+the fields the editor names, so unknown fields survive.
+
 ## Open
 
 | # | Question | Leaning | Settled by |
 | --- | --- | --- | --- |
 | Q1 | Where does static rendering run? | TypeScript renderer everywhere: Node in CI, the app's own webview on desktop/web. Rust plans the build and supplies page data. | P0.4 |
-| Q2 | How is rich text stored inside a block? | Our own small versioned model (text runs with marks), converted at the Tiptap boundary, so an editor upgrade cannot change the file format | P0.5 |
 | Q3 | How do we get matching floats on native and WASM? | Use the pure-Rust `libm` crate on both, never `f64::sin` and friends in simulation code; still state tolerances | P0.3 |
 | Q4 | Tauri 2 or 3? | 2, as scoped. The registry listed 3.0.0-alpha.7 on 2026-12-27; do not build on an alpha. | P0.8 |
 | Q5 | Which GitHub auth flow and permissions? | GitHub App plus small broker; verify against current docs first | P0.6 |

@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::{Block, PAGE_SCHEMA_VERSION, Page, Status, Visibility};
 
@@ -25,9 +26,9 @@ pub enum IssueKind {
     #[error("page title is empty")]
     EmptyTitle,
     #[error("visibility {value} is not known; it is preserved and the page is treated as private")]
-    UnknownVisibility { value: serde_json::Value },
+    UnknownVisibility { value: Value },
     #[error("status {value} is not known; it is preserved")]
-    UnknownStatus { value: serde_json::Value },
+    UnknownStatus { value: Value },
     #[error("ID {id:?} is used by more than one block")]
     DuplicateBlockId { id: String },
     #[error("block versions start at 1")]
@@ -40,6 +41,8 @@ pub enum IssueKind {
         found: u32,
         supported: u32,
     },
+    #[error("unknown text style {mark:?}; it is preserved but cannot be edited or rendered")]
+    UnknownMark { mark: String },
     #[error("field {field:?} is missing or is not {expected}")]
     InvalidField {
         field: &'static str,
@@ -56,17 +59,26 @@ pub struct Issue {
     /// because the block's ID may be the thing that is wrong.
     pub block_index: Option<usize>,
     pub kind: IssueKind,
+    /// Readable English text for `kind`.
+    pub message: String,
+}
+
+impl Issue {
+    fn new(severity: Severity, block_index: Option<usize>, kind: IssueKind) -> Self {
+        Self {
+            severity,
+            block_index,
+            message: kind.to_string(),
+            kind,
+        }
+    }
 }
 
 /// Returns every problem found, in document order.
 pub fn validate_page(page: &Page) -> Vec<Issue> {
     let mut issues = Vec::new();
     let mut page_error = |kind| {
-        issues.push(Issue {
-            severity: Severity::Error,
-            block_index: None,
-            kind,
-        });
+        issues.push(Issue::new(Severity::Error, None, kind));
     };
 
     if page.schema_version != PAGE_SCHEMA_VERSION {
@@ -90,11 +102,7 @@ pub fn validate_page(page: &Page) -> Vec<Issue> {
     }
 
     let mut page_warning = |kind| {
-        issues.push(Issue {
-            severity: Severity::Warning,
-            block_index: None,
-            kind,
-        });
+        issues.push(Issue::new(Severity::Warning, None, kind));
     };
     if let Visibility::Other(value) = &page.visibility {
         page_warning(IssueKind::UnknownVisibility {
@@ -110,11 +118,7 @@ pub fn validate_page(page: &Page) -> Vec<Issue> {
     let mut seen = HashSet::new();
     for (index, block) in page.blocks.iter().enumerate() {
         let mut push = |severity, kind| {
-            issues.push(Issue {
-                severity,
-                block_index: Some(index),
-                kind,
-            });
+            issues.push(Issue::new(severity, Some(index), kind));
         };
         if !is_valid_id(&block.id) {
             push(
@@ -140,7 +144,7 @@ pub fn validate_page(page: &Page) -> Vec<Issue> {
 /// Newest supported version of each block type. Grows into the block registry (PLAN.md, Phase 2).
 fn supported_version(kind: &str) -> Option<u32> {
     match kind {
-        "equation" => Some(1),
+        "paragraph" | "heading" | "equation" => Some(1),
         _ => None,
     }
 }
@@ -170,17 +174,57 @@ fn validate_content(block: &Block, push: &mut impl FnMut(Severity, IssueKind)) {
         return;
     }
 
-    if kind == "equation" {
-        let mut require = |field, expected, valid: bool| {
-            if !valid {
-                push(Severity::Error, IssueKind::InvalidField { field, expected });
-            }
-        };
-        let data = &block.data;
-        require("latex", "text", data["latex"].is_string());
-        require("display", "true or false", data["display"].is_boolean());
-        let label = data.get("label");
-        require("label", "text", label.is_none_or(|l| l.is_string()));
+    let data = &block.data;
+    let mut require = |field, expected, valid: bool| {
+        if !valid {
+            push(Severity::Error, IssueKind::InvalidField { field, expected });
+        }
+    };
+    match kind.as_str() {
+        "equation" => {
+            require("latex", "text", data["latex"].is_string());
+            require("display", "true or false", data["display"].is_boolean());
+            let label = data.get("label");
+            require("label", "text", label.is_none_or(|l| l.is_string()));
+        }
+        "heading" => {
+            // The page title is the only level 1 heading.
+            let level = data["level"].as_u64();
+            let valid = level.is_some_and(|l| (2..=6).contains(&l));
+            require("level", "a number from 2 to 6", valid);
+            validate_text(&data["text"], push);
+        }
+        "paragraph" => validate_text(&data["text"], push),
+        _ => {}
+    }
+}
+
+/// Styles a run of text can have. See D8 in `docs/DECISIONS.md`.
+const MARKS: [&str; 4] = ["bold", "code", "italic", "strike"];
+
+fn validate_text(text: &Value, push: &mut impl FnMut(Severity, IssueKind)) {
+    let marks = |run: &Value| match run.get("marks") {
+        None => Some(Vec::new()),
+        Some(marks) => marks
+            .as_array()?
+            .iter()
+            .map(|mark| mark["type"].as_str().map(str::to_owned))
+            .collect(),
+    };
+    let runs: Option<Vec<_>> = text.as_array().and_then(|runs| {
+        runs.iter()
+            .map(|run| marks(run).filter(|_| run["text"].is_string()))
+            .collect()
+    });
+    let Some(runs) = runs else {
+        let (field, expected) = ("text", "a list of text runs");
+        push(Severity::Error, IssueKind::InvalidField { field, expected });
+        return;
+    };
+    for mark in runs.into_iter().flatten() {
+        if !MARKS.contains(&mark.as_str()) {
+            push(Severity::Warning, IssueKind::UnknownMark { mark });
+        }
     }
 }
 

@@ -7,16 +7,44 @@ export type Block = { id: string, type: string, version: number,
  */
 data: JsonValue, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
+/**
+ * One block as the editor wants it saved.
+ */
+export type BlockEdit = { 
+/**
+ * The block's original text, or `None` for a new block.
+ */
+source: string | null, id: string, type: string, 
+/**
+ * Data fields to set; `null` removes a field. Fields not named here are kept.
+ * `None` leaves the data alone.
+ */
+data: { [key in string]: JsonValue } | null, };
+
 export type Issue = { severity: Severity, 
 /**
  * Position of the affected block, or `None` for the page itself. An index is used
  * because the block's ID may be the thing that is wrong.
  */
-blockIndex: number | null, kind: IssueKind, };
+blockIndex: number | null, kind: IssueKind, 
+/**
+ * Readable English text for `kind`.
+ */
+message: string, };
 
-export type IssueKind = { "code": "unsupportedPageVersion", found: number, supported: number, } | { "code": "invalidId", id: string, } | { "code": "invalidSlug", slug: string, } | { "code": "emptyTitle" } | { "code": "unknownVisibility", value: JsonValue, } | { "code": "unknownStatus", value: JsonValue, } | { "code": "duplicateBlockId", id: string, } | { "code": "invalidBlockVersion" } | { "code": "unknownBlockType", kind: string, } | { "code": "newerBlockVersion", kind: string, found: number, supported: number, } | { "code": "invalidField", field: string, expected: string, };
+export type IssueKind = { "code": "unsupportedPageVersion", found: number, supported: number, } | { "code": "invalidId", id: string, } | { "code": "invalidSlug", slug: string, } | { "code": "emptyTitle" } | { "code": "unknownVisibility", value: JsonValue, } | { "code": "unknownStatus", value: JsonValue, } | { "code": "duplicateBlockId", id: string, } | { "code": "invalidBlockVersion" } | { "code": "unknownBlockType", kind: string, } | { "code": "newerBlockVersion", kind: string, found: number, supported: number, } | { "code": "unknownMark", mark: string, } | { "code": "invalidField", field: string, expected: string, };
 
 export type Page = { schemaVersion: number, id: string, title: string, slug: string, visibility: Visibility, status: Status, blocks: Array<Block>, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+
+/**
+ * A page taken apart for editing. Every part is JSON text, because parsing it in
+ * JavaScript would round integers beyond 2^53.
+ */
+export type PageParts = { 
+/**
+ * The page without its blocks.
+ */
+page: string, blocks: Array<string>, };
 
 export type Severity = "error" | "warning";
 

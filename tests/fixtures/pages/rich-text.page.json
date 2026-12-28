@@ -1,0 +1,49 @@
+{
+  "blocks": [
+    {
+      "data": {
+        "level": 2,
+        "text": [
+          {
+            "text": "Fitting a line"
+          }
+        ]
+      },
+      "id": "b_h1",
+      "type": "heading",
+      "version": 1
+    },
+    {
+      "data": {
+        "text": [
+          {
+            "text": "Choose "
+          },
+          {
+            "marks": [
+              {
+                "type": "bold"
+              },
+              {
+                "type": "italic"
+              }
+            ],
+            "text": "weights"
+          },
+          {
+            "text": " that\nminimise the loss."
+          }
+        ]
+      },
+      "id": "b_p1",
+      "type": "paragraph",
+      "version": 1
+    }
+  ],
+  "id": "p_rich_text",
+  "schemaVersion": 1,
+  "slug": "rich-text",
+  "status": "draft",
+  "title": "Rich text",
+  "visibility": "private"
+}

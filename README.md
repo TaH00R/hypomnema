@@ -3,8 +3,8 @@
 A local-first studio for writing interactive notes, textbooks and courses, and publishing them as static
 websites. No coding or developer tools required for authors.
 
-**Status: early development.** Only the source format and its browser bindings exist; there is no usable
-app yet.
+**Status: early development.** The web studio can write, save and export single pages with text,
+headings and equations. There are no workspaces, publishing or simulations yet.
 
 - [Product scope](HYPOMNEMA_FULL_SCOPE.md): what we are building
 - [Development plan](PLAN.md): order of work and current tasks
@@ -20,6 +20,8 @@ First-time setup:
 pnpm install
 pnpm --filter @hypomnema/core exec playwright install chromium
 ```
+
+Run the studio with `pnpm build:wasm && pnpm dev`, then open the address it prints.
 
 Checks. `pnpm build:wasm` must run before the two after it; the first run also installs `wasm-bindgen` into `.tools/`:
 
@@ -40,6 +42,7 @@ of `tests/parity/expected.json`.
 ## Layout
 
 ```text
+apps/studio-web/   the browser editor
 crates/schema/     source format: types, canonical JSON, validation
 crates/wasm/       browser bindings for the core
 packages/core/     typed TypeScript access to the bindings

@@ -1,5 +1,10 @@
-import type { Issue, Page } from "./generated/schema";
-import init, { canonicalizePage, validatePage as validatePageJson } from "./wasm/hypomnema_wasm.js";
+import type { BlockEdit, Issue, Page, PageParts } from "./generated/schema";
+import init, {
+  canonicalizePage,
+  joinPage as joinPageJson,
+  splitPage as splitPageJson,
+  validatePage as validatePageJson,
+} from "./wasm/hypomnema_wasm.js";
 
 export type * from "./generated/schema";
 export type { JsonValue } from "./generated/serde_json/JsonValue";
@@ -27,6 +32,16 @@ export function parsePage(source: string): Page {
 
 export function validatePage(page: Page | string): Issue[] {
   return JSON.parse(validatePageJson(asText(page))) as Issue[];
+}
+
+/** Takes a page apart for editing without parsing blocks in JavaScript. */
+export function splitPage(source: string): PageParts {
+  return JSON.parse(splitPageJson(source)) as PageParts;
+}
+
+/** Puts a page back together and returns canonical source text. */
+export function joinPage(page: string, title: string, blocks: BlockEdit[]): string {
+  return joinPageJson(page, title, JSON.stringify(blocks));
 }
 
 function asText(page: Page | string): string {
