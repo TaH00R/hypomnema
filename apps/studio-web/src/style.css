@@ -85,40 +85,66 @@ input:is([type="radio"], [type="checkbox"]) { accent-color: var(--accent); }
 nav {
   position: sticky; top: 0; z-index: 3;
   display: flex; flex-direction: column;
-  height: 100dvh; padding: 0.75rem; overflow-y: auto;
+  height: 100dvh; padding: 0.75rem 0.75rem 0.5rem;
   border-right: 1px solid var(--line);
   background: var(--side);
 }
-nav h1 { display: flex; align-items: center; gap: 0.5rem; margin: 0.15rem 0.25rem 1rem; font-size: 1rem; font-weight: 650; }
-.row { display: flex; gap: 0.25rem; align-items: center; }
+nav > * { flex: none; }
+nav h1 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.75rem 0.25rem; font-size: 1rem; font-weight: 650; }
+.row { display: flex; align-items: center; }
 .row > :first-child { flex: 1; min-width: 0; }
-.workspace select { font-weight: 550; text-overflow: ellipsis; }
-.tools { margin: 0.5rem 0 1rem; }
-nav ul { list-style: none; margin: 0; padding: 0; }
-nav > ul { margin-bottom: 1rem; }
-nav li > ul { margin-left: 0.9rem; padding-left: 0.35rem; border-left: 1px solid var(--line); }
-nav li > .row { border-radius: 6px; margin-bottom: 1px; }
-nav li > .row > :first-child { justify-content: flex-start; padding-inline: 0.5rem; text-align: left; overflow-wrap: anywhere; }
-nav li button:hover:enabled { background: none; }
-nav li > .row:hover { background: var(--hover); }
-nav li > .row:has([aria-current]) { background: var(--tint); }
-nav [aria-current] { color: var(--accent); font-weight: 600; }
+.workspace { margin-bottom: 0.5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); }
+.workspace select { border-color: transparent; background: none; font-weight: 550; text-overflow: ellipsis; }
+.section { margin: 0.6rem -0.4rem 0.15rem 0; color: var(--muted); }
+.section h2 { margin: 0; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.section .icon { width: 1.75rem; }
+
+/* Like the file list of a code editor: rows as wide as the panel, and only they scroll. */
+.tree { flex: 1; min-height: 0; margin-inline: -0.75rem; padding-bottom: 1rem; overflow-y: auto; scrollbar-width: thin; }
+.tree ul { position: relative; list-style: none; margin: 0; padding: 0; }
+.tree li {
+  --start: calc(0.75rem + var(--depth) * 0.9rem);
+  > .row { position: relative; padding-right: 0.35rem; }
+  > .row > :first-child, > .first { justify-content: flex-start; gap: 0.35rem; border-radius: 0; padding: 0 0.4rem 0 var(--start); text-align: left; }
+  /* The line below a chapter's arrow. */
+  > ul::before {
+    content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: calc(0.25rem + var(--depth) * 0.9rem + 0.4rem);
+    border-left: 1px solid var(--line); pointer-events: none;
+  }
+  > .first { width: 100%; padding-left: calc(var(--start) + 0.9rem); color: var(--muted); }
+  > .first:hover:enabled { color: var(--accent); }
+}
+.tree .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tree li button:hover:enabled { background: none; }
+.tree li > .row:hover { background: var(--hover); }
+.tree li > .row:has([aria-current]) { background: var(--tint); }
+.tree [aria-current] { color: var(--accent); }
+.tree :focus-visible { outline-offset: -2px; }
+.tree svg { width: 0.9rem; height: 0.9rem; }
+.tree button:not([aria-current]) > svg { color: var(--muted); }
+.tree .public { width: 0.75rem; height: 0.75rem; }
 .chapter { font-weight: 600; }
 .chapter svg { transition: rotate 0.12s; }
 .chapter[aria-expanded="true"] svg { rotate: 90deg; }
-nav li .icon { color: var(--muted); }
+.tree .icon { width: 1.6rem; }
+.tree .icon:hover:enabled > svg { color: var(--text); }
 @media (hover: hover) {
-  nav li .icon:not(.add) { opacity: 0; }
-  nav li > .row:hover .icon, nav li .icon:focus-visible { opacity: 1; }
+  .tree button { min-height: 1.625rem; font-size: 0.8125rem; }
+  /* Takes no room until it is needed, so that names can be longer. */
+  .tree .icon:not(.add) { position: absolute; right: 0.35rem; opacity: 0; }
+  .tree .icon:not(.add):has(+ .add) { right: 1.95rem; }
+  .tree .row:is(:hover, :has(.icon:focus-visible)) {
+    .icon { opacity: 1; }
+    .public { visibility: hidden; }
+    > :first-child { padding-right: 1.75rem; }
+  }
 }
-nav .first { margin-left: 1.25rem; color: var(--muted); font-size: 0.8125rem; }
-nav li .first:hover:enabled { color: var(--accent); }
-.foot { margin-top: auto; padding-top: 0.75rem; }
-.foot button { width: 100%; margin-bottom: 0.4rem; }
-.foot p { margin: 0.5rem 0.25rem 0; overflow-wrap: anywhere; }
+.foot { margin-inline: -0.75rem; padding: 0.5rem 0.75rem 0; border-top: 1px solid var(--line); }
+.foot button { width: 100%; min-height: 1.75rem; justify-content: flex-start; padding-inline: 0.5rem; }
+.foot p { margin: 0.25rem 0.5rem; overflow-wrap: anywhere; font-size: 0.75rem; }
 .issues { padding: 0.5rem 1rem; font-size: 0.875rem; }
 .issues summary { cursor: pointer; }
-nav .issues { padding: 0 0.25rem; }
+nav .issues { padding: 0.5rem; }
 nav .issues li { margin: 0.35rem 0; overflow-wrap: anywhere; font-size: 0.8125rem; }
 
 .menu { position: relative; }
@@ -325,6 +351,11 @@ dialog .notes input { flex: none; margin: 0; }
   .site-columns { grid-template-columns: minmax(0, 1fr); }
   .site-settings { overflow: visible; border: 0; }
   .site-preview { height: 85dvh; border-top: 1px solid var(--line); }
+}
+/* Too low for a list that scrolls by itself. */
+@media (max-height: 30rem) {
+  nav { overflow-y: auto; }
+  .tree { flex: none; overflow: visible; }
 }
 /* Fingers need larger targets than a mouse pointer. */
 @media (pointer: coarse) {

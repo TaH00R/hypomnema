@@ -11,8 +11,10 @@ import {
   Archive,
   ArchiveRestore,
   ChevronRight,
+  CopyMinus,
   Ellipsis,
   FilePlus,
+  FileText,
   FileUp,
   FolderDown,
   FolderPlus,
@@ -23,7 +25,7 @@ import {
   Settings,
   Trash2,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { AppearanceMenu } from "./appearance";
 import { errorText } from "./autosave";
 import { pack, unpackBackup } from "./backup";
@@ -270,8 +272,8 @@ export function App() {
     openDialog({ kind: "newPage", parent: path });
   };
 
-  const list = (items: Item[]) => (
-    <ul>
+  const list = (items: Item[], depth = 0) => (
+    <ul style={{ "--depth": depth } as CSSProperties}>
       {items.map((item) => {
         const name = item.title || "Untitled";
         const isOpen = !collapsed.has(item.path);
@@ -283,30 +285,23 @@ export function App() {
               {item.kind === "page" ? (
                 <button
                   className="quiet"
+                  title={name}
                   aria-current={item.path === currentPath ? "page" : undefined}
                   onClick={() => leaveTo(() => showPage(workspace, item.path))}
                 >
-                  {name}
+                  <FileText aria-hidden />
+                  <span className="name">{name}</span>
                   {item.public && <Globe className="public" role="img" aria-label="on the website" />}
                 </button>
               ) : (
                 <button
                   className="quiet chapter"
+                  title={name}
                   aria-expanded={isOpen}
                   onClick={() => toggle(item.path)}
                 >
                   <ChevronRight aria-hidden />
-                  {name}
-                </button>
-              )}
-              {takesPages && (
-                <button
-                  className="quiet icon add"
-                  aria-label={`Add a page to ${name}`}
-                  title="Add a page here"
-                  onClick={() => addPageTo(item)}
-                >
-                  <Plus aria-hidden />
+                  <span className="name">{name}</span>
                 </button>
               )}
               <button
@@ -317,8 +312,18 @@ export function App() {
               >
                 <Ellipsis aria-hidden />
               </button>
+              {takesPages && (
+                <button
+                  className="quiet icon add"
+                  aria-label={`Add a page to ${name}`}
+                  title="Add a page here"
+                  onClick={() => addPageTo(item)}
+                >
+                  <Plus aria-hidden />
+                </button>
+              )}
             </div>
-            {isOpen && item.children.length > 0 && list(item.children)}
+            {isOpen && item.children.length > 0 && list(item.children, depth + 1)}
             {isOpen && item.children.length === 0 && takesPages && (
               <button className="quiet first" onClick={() => addPageTo(item)}>
                 <Plus aria-hidden /> Add its first page
@@ -332,6 +337,9 @@ export function App() {
 
   const pages = flatten(project?.children ?? []).flatMap(({ item: { kind, id, title } }) =>
     kind === "page" && id ? [{ id, title }] : [],
+  );
+  const chapters = flatten(project?.children ?? []).flatMap(({ item: { kind, path } }) =>
+    kind === "module" ? [path] : [],
   );
   const openFromGitHub = () => leaveTo(async () => openDialog({ kind: "openFromGitHub" }));
   const parent = project && currentPath ? parentOf(project, currentPath) : null;
@@ -371,6 +379,7 @@ export function App() {
         <div className="row workspace">
           <select
             aria-label="Workspace"
+            title={title}
             value={workspace}
             onChange={(event) => {
               const { value } = event.target;
@@ -419,49 +428,63 @@ export function App() {
           />
         </div>
         {project && (
-          <div className="row tools">
+          <>
             <button className="primary" onClick={() => openDialog({ kind: "newPage" })}>
               <FilePlus aria-hidden /> New page
             </button>
-            <button
-              className="icon"
-              aria-label="New chapter"
-              title="New chapter"
-              onClick={() => openDialog({ kind: "newChapter" })}
-            >
-              <FolderPlus aria-hidden />
-            </button>
-            <label className="button icon" title="Open a page file">
-              <FileUp aria-hidden />
-              <input
-                type="file"
-                aria-label="Open file…"
-                accept=".json,.md,.markdown"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  if (file) void openFile(file);
-                }}
-              />
-            </label>
-          </div>
+            <div className="row section">
+              <h2>Pages</h2>
+              <button
+                className="quiet icon"
+                aria-label="New chapter"
+                title="New chapter"
+                onClick={() => openDialog({ kind: "newChapter" })}
+              >
+                <FolderPlus aria-hidden />
+              </button>
+              <label className="button quiet icon" title="Open a page file">
+                <FileUp aria-hidden />
+                <input
+                  type="file"
+                  aria-label="Open file…"
+                  accept=".json,.md,.markdown"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    if (file) void openFile(file);
+                  }}
+                />
+              </label>
+              <button
+                className="quiet icon"
+                aria-label="Fold all chapters"
+                title="Fold all chapters"
+                onClick={() => setCollapsed(new Set(chapters))}
+              >
+                <CopyMinus aria-hidden />
+              </button>
+            </div>
+          </>
         )}
-        {project && list(project.children)}
-        {project && project.issues.length > 0 && (
-          <details className="issues">
-            <summary>Problems in this workspace: {project.issues.length}</summary>
-            <ul>
-              {project.issues.map(({ path, message }, index) => (
-                <li key={index}>
-                  {path}: {message}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        <div className="tree">
+          {project && list(project.children)}
+          {project && project.issues.length > 0 && (
+            <details className="issues">
+              <summary>Problems in this workspace: {project.issues.length}</summary>
+              <ul>
+                {project.issues.map(({ path, message }, index) => (
+                  <li key={index}>
+                    {path}: {message}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
         <div className="foot">
           {project && (
             <button
+              className="quiet"
               aria-pressed={current?.kind === "site"}
               onClick={() =>
                 leaveTo(async () => {
@@ -475,7 +498,10 @@ export function App() {
             </button>
           )}
           {brokerUrl && project && (
-            <button onClick={() => leaveTo(async () => openDialog({ kind: "saveToGitHub" }))}>
+            <button
+              className="quiet"
+              onClick={() => leaveTo(async () => openDialog({ kind: "saveToGitHub" }))}
+            >
               <FolderSync aria-hidden /> Save to GitHub
             </button>
           )}

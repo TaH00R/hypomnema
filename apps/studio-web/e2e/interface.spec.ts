@@ -68,6 +68,10 @@ test("an empty chapter offers its first page, and every chapter a plus", async (
   // Adding to a folded chapter unfolds it.
   await nav.getByRole("button", { name: "Chap1", exact: true }).click();
   await add("Add a page to Chap1", "Vectors");
+  await nav.getByRole("button", { name: "Fold all chapters" }).click();
+  await expect(nav.locator("li li")).toHaveCount(0);
+  await nav.getByRole("button", { name: "Chap1", exact: true }).click();
+  await expect(nav.locator("li li")).toHaveCount(2);
   if (process.env["SHOT"]) await page.screenshot({ path: process.env["SHOT"] });
 });
 

@@ -13,7 +13,7 @@ async function workspaceMenu(page: Page, name: string) {
 
 /** Titles in reading order, indented by depth. */
 const outline = (page: Page) =>
-  page.locator("nav > ul").evaluateAll((lists) => {
+  page.locator("nav .tree > ul").evaluateAll((lists) => {
     const read = (list: Element, indent: string): string[] =>
       [...list.children].flatMap((item) => [
         indent + item.querySelector(".row > :first-child")!.textContent,
