@@ -100,10 +100,35 @@ nothing to call. It is a separate Cargo workspace so the core crates build witho
 - iOS: **not covered.** It needs an Apple developer account and a real device. Nothing may claim iOS support before that.
 - The app ID `io.github.tah00r.hypomnema` is provisional. Changing it after a release would orphan saved work.
 
+### D13. GitHub App with a small broker (2026-12-29)
+Settles Q5. `services/github-auth` signs people in with a GitHub App and makes commits for them. A static site
+cannot do this alone: GitHub requires the client secret to exchange a sign-in code. Checked against GitHub's docs
+and against GitHub itself on 2026-12-29.
+
+| Step | GitHub endpoint |
+| --- | --- |
+| Sign in | `github.com/login/oauth/authorize` with `state` and PKCE (S256) |
+| Exchange the code | `POST github.com/login/oauth/access_token` with the client secret and `code_verifier` |
+| List repositories | `GET /user/installations`, then `/user/installations/{id}/repositories` |
+| Read a branch head, commit | GraphQL `repository.ref`, `createCommitOnBranch` with `expectedHeadOid` |
+| Sign out | `DELETE /applications/{client_id}/token` |
+
+- **Permissions:** Contents read and write only. Pull requests and Workflows are added when Phase 5 needs them.
+  `http://localhost` callback addresses work, although the docs do not say so.
+- **The browser holds only a random session cookie:** `HttpOnly`, `SameSite=Strict`, and `__Host-` with HTTPS.
+  Changes are accepted only from the studio's exact origin.
+- **Tokens live only in memory** and last 8 hours. Refresh tokens are not kept yet, so people then sign in again.
+- **No overwriting:** GitHub checks the expected head and moves the branch in one step. The docs do not describe
+  the error for a moved branch, so the broker compares the head itself and answers 409 with the current one.
+- **A closed page may miss the result of a commit that succeeded.** The broker always finishes and logs it. The
+  studio must therefore compare content with the branch before it retries or reports a conflict (Phase 5).
+- **`.github` cannot be changed** through this endpoint. Installing the publishing workflow gets its own step.
+- **Hosting:** the studio and broker must share a site (such as `app.` and `auth.` of one domain), or the strict
+  cookie will not be sent.
+
 ## Open
 
 | # | Question | Leaning | Settled by |
 | --- | --- | --- | --- |
-| Q5 | Which GitHub auth flow and permissions? | GitHub App plus small broker; verify against current docs first | P0.6 |
 | Q6 | `gix` or `git2`? | Undecided. Compare push, auth and Android builds. | Phase 5 |
 | Q7 | License | MIT proposed; needs owner confirmation and a dependency review | Before first public push |

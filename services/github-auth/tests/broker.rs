@@ -1,0 +1,479 @@
+//! Runs the real program against a fake GitHub that keeps one branch and checks what it is sent.
+
+use std::{
+    io::{BufRead, BufReader, Read, Write},
+    process::{Child, Command, Stdio},
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    routing::{delete, get, post},
+};
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use reqwest::{Client, Response, Url, redirect};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+const SECRET: &str = "app-secret-value";
+const TOKEN: &str = "ghu_token_value";
+const STUDIO: &str = "http://localhost:5173";
+const START: &str = "1111111111111111111111111111111111111111";
+const NEXT: &str = "2222222222222222222222222222222222222222";
+
+#[derive(Default)]
+struct Fake {
+    head: String,
+    exchanges: Vec<String>,
+    commits: Vec<Value>,
+    revoked: Vec<String>,
+}
+type Shared = State<Arc<Mutex<Fake>>>;
+
+async fn fake_github() -> (String, Arc<Mutex<Fake>>) {
+    let fake = Arc::new(Mutex::new(Fake {
+        head: START.into(),
+        ..Fake::default()
+    }));
+    async fn exchange(State(fake): Shared, body: String) -> Json<Value> {
+        let good = body.contains("code=good") && body.contains(SECRET);
+        fake.lock().unwrap().exchanges.push(body);
+        Json(if good {
+            json!({"access_token": TOKEN, "expires_in": 28800, "token_type": "bearer"})
+        } else {
+            json!({"error": "bad_verification_code"})
+        })
+    }
+    async fn graphql(
+        State(fake): Shared,
+        headers: HeaderMap,
+        Json(body): Json<Value>,
+    ) -> (StatusCode, Json<Value>) {
+        if headers["authorization"] != format!("Bearer {TOKEN}") {
+            return (StatusCode::UNAUTHORIZED, Json(json!({})));
+        }
+        if body["variables"]["input"]["message"]["headline"] == "slow" {
+            tokio::time::sleep(Duration::from_millis(600)).await;
+        }
+        let mut fake = fake.lock().unwrap();
+        let variables = &body["variables"];
+        let input = &variables["input"];
+        let reply = if input.is_null() {
+            let known = variables["name"] == "notes" && variables["ref"] == "refs/heads/main";
+            let found = known.then(|| json!({"target": {"oid": fake.head}}));
+            json!({"data": {"repository": {"ref": found}}})
+        } else if input["expectedHeadOid"] == fake.head.as_str() {
+            fake.commits.push(input.clone());
+            fake.head = NEXT.into();
+            json!({"data": {"createCommitOnBranch": {"commit": {"oid": NEXT}}}})
+        } else {
+            json!({"data": {"createCommitOnBranch": null}, "errors": [{"message": "moved"}]})
+        };
+        (StatusCode::OK, Json(reply))
+    }
+    async fn revoke(State(fake): Shared, body: Bytes) -> StatusCode {
+        let body = String::from_utf8(body.to_vec()).unwrap();
+        fake.lock().unwrap().revoked.push(body);
+        StatusCode::NO_CONTENT
+    }
+    let installations = json!({"installations": [{"id": 7}]});
+    let repositories = json!({"repositories": [{
+        "name": "notes", "private": true, "default_branch": "main", "owner": {"login": "ada"}
+    }]});
+    let router = Router::new()
+        .route("/login/oauth/access_token", post(exchange))
+        .route("/graphql", post(graphql))
+        .route("/user/installations", get(|| async { Json(installations) }))
+        .route(
+            "/user/installations/7/repositories",
+            get(|| async { Json(repositories) }),
+        )
+        .route("/applications/client-id/token", delete(revoke))
+        .with_state(fake.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, router).await });
+    (url, fake)
+}
+
+/// A running broker and a browser-like client that does not follow redirects.
+struct Broker {
+    process: Child,
+    output: BufReader<std::process::ChildStdout>,
+    url: String,
+    github: Arc<Mutex<Fake>>,
+    client: Client,
+    cookies: Vec<(String, String)>,
+    /// Everything the browser was sent.
+    seen: String,
+}
+
+impl Broker {
+    async fn start() -> Self {
+        Self::start_at("http://localhost:8787").await
+    }
+
+    async fn start_at(public_url: &str) -> Self {
+        let (github_url, github) = fake_github().await;
+        let mut process = Command::new(env!("CARGO_BIN_EXE_hypomnema-github-auth"))
+            // Away from any real .env file.
+            .current_dir(std::env::temp_dir())
+            .env("GITHUB_CLIENT_ID", "client-id")
+            .env("GITHUB_CLIENT_SECRET", SECRET)
+            .env("GITHUB_URL", &github_url)
+            .env("GITHUB_API_URL", &github_url)
+            .env("PUBLIC_URL", public_url)
+            .env("STUDIO_URL", STUDIO)
+            .env("PORT", "0")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut output = BufReader::new(process.stdout.take().unwrap());
+        let mut line = String::new();
+        output.read_line(&mut line).unwrap();
+        let address = line.trim().strip_prefix("listening on ").unwrap();
+        Self {
+            url: format!("http://{address}"),
+            process,
+            output,
+            github,
+            client: Client::builder()
+                .redirect(redirect::Policy::none())
+                .build()
+                .unwrap(),
+            cookies: Vec::new(),
+            seen: String::new(),
+        }
+    }
+
+    fn cookie_header(&self) -> String {
+        let pairs = self.cookies.iter().map(|(k, v)| format!("{k}={v}"));
+        pairs.collect::<Vec<_>>().join("; ")
+    }
+
+    fn note(&mut self, response: &Response) {
+        self.seen += &format!("{:?}", response.headers());
+        for cookie in response.headers().get_all("set-cookie") {
+            let pair = cookie.to_str().unwrap().split(';').next().unwrap();
+            let (name, value) = pair.split_once('=').unwrap();
+            self.cookies.retain(|(known, _)| known != name);
+            if !value.is_empty() {
+                self.cookies.push((name.into(), value.into()));
+            }
+        }
+    }
+
+    async fn get(&mut self, path: &str) -> Response {
+        let request = self.client.get(format!("{}{path}", self.url));
+        let response = request.header("Cookie", self.cookie_header()).send().await;
+        let response = response.unwrap();
+        self.note(&response);
+        response
+    }
+
+    async fn post(&mut self, path: &str, origin: Option<&str>, body: &Value) -> (u16, Value) {
+        let mut request = self.client.post(format!("{}{path}", self.url));
+        if let Some(origin) = origin {
+            request = request.header("Origin", origin);
+        }
+        let request = request.header("Cookie", self.cookie_header()).json(body);
+        let response = request.send().await.unwrap();
+        self.note(&response);
+        let status = response.status().as_u16();
+        let text = response.text().await.unwrap();
+        self.seen += &text;
+        (status, serde_json::from_str(&text).unwrap_or(Value::Null))
+    }
+
+    async fn commit(&mut self, change: impl Fn(&mut Value)) -> (u16, Value) {
+        let mut body = json!({
+            "branch": "main", "expectedHead": START, "message": "Add a page",
+            "files": [{"path": "content/a.page.json", "content": "{\"é\": 1}\n"}]
+        });
+        change(&mut body);
+        self.post("/api/repositories/ada/notes/commits", Some(STUDIO), &body)
+            .await
+    }
+
+    /// Starts a sign-in and returns GitHub's authorize address.
+    async fn login(&mut self) -> Url {
+        let response = self.get("/login").await;
+        assert_eq!(response.status(), 303);
+        location(&response)
+    }
+
+    async fn sign_in(&mut self) {
+        let state = parameter(&self.login().await, "state");
+        let response = self
+            .get(&format!("/callback?code=good&state={state}"))
+            .await;
+        assert_eq!(location(&response).as_str(), format!("{STUDIO}/"));
+    }
+
+    /// Stops the program and returns everything it printed.
+    fn stop(&mut self) -> String {
+        self.process.kill().unwrap();
+        let mut printed = String::new();
+        self.output.read_to_string(&mut printed).unwrap();
+        let mut errors = self.process.stderr.take().unwrap();
+        errors.read_to_string(&mut printed).unwrap();
+        self.process.wait().unwrap();
+        printed
+    }
+}
+
+impl Drop for Broker {
+    fn drop(&mut self) {
+        self.process.kill().ok();
+        self.process.wait().ok();
+    }
+}
+
+fn location(response: &Response) -> Url {
+    Url::parse(response.headers()["location"].to_str().unwrap()).unwrap()
+}
+
+fn parameter(url: &Url, name: &str) -> String {
+    let found = url.query_pairs().find(|(key, _)| key == name);
+    found.unwrap().1.into_owned()
+}
+
+#[tokio::test]
+async fn signing_in_and_committing_works_without_showing_secrets() {
+    let mut broker = Broker::start().await;
+    let authorize = broker.login().await;
+    assert_eq!(authorize.path(), "/login/oauth/authorize");
+    assert_eq!(parameter(&authorize, "code_challenge_method"), "S256");
+    let state = parameter(&authorize, "state");
+    let response = broker
+        .get(&format!("/callback?code=good&state={state}"))
+        .await;
+    let cookies = format!("{:?}", response.headers().get_all("set-cookie"));
+    assert!(cookies.contains("HttpOnly; SameSite=Strict"));
+
+    // The verifier sent to GitHub belongs to the challenge the browser carried there.
+    let sent = broker.github.lock().unwrap().exchanges[0].clone();
+    let form = Url::parse(&format!("http://x/?{sent}")).unwrap();
+    let digest = Sha256::digest(parameter(&form, "code_verifier"));
+    let challenge = parameter(&authorize, "code_challenge");
+    assert_eq!(URL_SAFE_NO_PAD.encode(digest), challenge);
+
+    let listed: Value = broker.get("/api/repositories").await.json().await.unwrap();
+    assert_eq!(listed[0]["owner"], "ada");
+    let path = "/api/repositories/ada/notes/head?branch=main";
+    let head: Value = broker.get(path).await.json().await.unwrap();
+    assert_eq!(head["head"], START);
+
+    let (status, body) = broker.commit(|_| ()).await;
+    assert_eq!((status, &body["head"]), (200, &json!(NEXT)));
+    let commit = broker.github.lock().unwrap().commits[0].clone();
+    assert_eq!(commit["branch"]["repositoryNameWithOwner"], "ada/notes");
+    assert_eq!(
+        commit["fileChanges"]["additions"][0],
+        json!({"path": "content/a.page.json", "contents": "eyLDqSI6IDF9Cg=="})
+    );
+
+    let (status, _) = broker.post("/logout", Some(STUDIO), &Value::Null).await;
+    assert_eq!(status, 204);
+    assert!(broker.github.lock().unwrap().revoked[0].contains(TOKEN));
+    assert_eq!(broker.get("/api/repositories").await.status(), 401);
+
+    let verifier = parameter(&form, "code_verifier");
+    let printed = broker.stop();
+    assert!(printed.contains("POST /api/repositories/{owner}/{name}/commits 200"));
+    for private in [SECRET, TOKEN, &verifier] {
+        assert!(!broker.seen.contains(private), "sent to the browser");
+        assert!(!printed.contains(private), "printed");
+    }
+    for private in [
+        "code=good",
+        &state,
+        "content/a.page.json",
+        "Add a page",
+        "ada",
+    ] {
+        assert!(!printed.contains(private), "{private} was printed");
+    }
+}
+
+#[tokio::test]
+async fn a_stale_commit_is_refused_and_names_the_new_head() {
+    let mut broker = Broker::start().await;
+    broker.sign_in().await;
+    broker.github.lock().unwrap().head = NEXT.into();
+    let (status, body) = broker.commit(|_| ()).await;
+    assert_eq!((status, &body["code"]), (409, &json!("stale")));
+    assert_eq!(body["currentHead"], NEXT);
+    assert!(broker.github.lock().unwrap().commits.is_empty());
+}
+
+#[tokio::test]
+async fn sign_in_links_work_once_and_only_in_the_same_browser() {
+    let mut broker = Broker::start().await;
+    // Another browser: an attacker sends a victim their own link.
+    let state = parameter(&broker.login().await, "state");
+    let own = std::mem::take(&mut broker.cookies);
+    let link = format!("/callback?code=good&state={state}");
+    assert_eq!(broker.get(&link).await.status(), 400);
+    broker.cookies = vec![("hypomnema_login".into(), "wrong".into())];
+    assert_eq!(broker.get(&link).await.status(), 400);
+    // The failed attempt used the link up, even for the right browser.
+    broker.cookies = own;
+    assert_eq!(broker.get(&link).await.status(), 400);
+    assert_eq!(
+        broker.get("/callback?code=good&state=x").await.status(),
+        400
+    );
+    assert!(broker.github.lock().unwrap().exchanges.is_empty());
+
+    // A code GitHub rejects, and pressing Cancel, both leave the person signed out.
+    let state = parameter(&broker.login().await, "state");
+    let bad = broker
+        .get(&format!("/callback?code=bad&state={state}"))
+        .await;
+    assert_eq!(bad.status(), 502);
+    let state = parameter(&broker.login().await, "state");
+    let cancel = format!("/callback?error=access_denied&state={state}");
+    assert_eq!(
+        location(&broker.get(&cancel).await).as_str(),
+        format!("{STUDIO}/")
+    );
+    assert_eq!(broker.get("/api/repositories").await.status(), 401);
+}
+
+#[tokio::test]
+async fn other_sites_cannot_make_changes_or_read_replies() {
+    let mut broker = Broker::start().await;
+    broker.sign_in().await;
+    let body = json!({
+        "branch": "main", "expectedHead": START, "message": "m",
+        "files": [{"path": "a", "content": ""}]
+    });
+    let path = "/api/repositories/ada/notes/commits";
+    let evil = [
+        "https://evil.example",
+        "http://localhost:5173.evil.example",
+        "null",
+    ];
+    for origin in evil.map(Some).into_iter().chain([None]) {
+        let (status, _) = broker.post(path, origin, &body).await;
+        assert_eq!(status, 403, "{origin:?}");
+        assert_eq!(broker.post("/logout", origin, &Value::Null).await.0, 403);
+    }
+    assert!(broker.github.lock().unwrap().commits.is_empty());
+    let request = broker
+        .client
+        .get(format!("{}/api/repositories", broker.url));
+    let response = request.header("Origin", evil[0]).send().await.unwrap();
+    let allowed = response.headers().get("access-control-allow-origin");
+    assert!(allowed.is_none_or(|origin| origin == STUDIO));
+}
+
+#[tokio::test]
+async fn unsafe_requests_never_reach_github() {
+    let mut broker = Broker::start().await;
+    assert_eq!(broker.commit(|_| ()).await.0, 401);
+    broker.sign_in().await;
+    for path in [
+        "../x",
+        "/etc/passwd",
+        "a//b",
+        "a/./b",
+        "",
+        "a\\b",
+        ".git/config",
+        "a/.GIT/x",
+        "a\nb",
+    ] {
+        let (status, _) = broker.commit(|b| b["files"][0]["path"] = json!(path)).await;
+        assert_eq!(status, 400, "{path:?}");
+    }
+    for path in [".github/workflows/x.yml", ".GitHub/x"] {
+        let (status, _) = broker.commit(|b| b["files"][0]["path"] = json!(path)).await;
+        assert_eq!(status, 403, "{path:?}");
+    }
+    for branch in [
+        "", "-x", "a..b", "a b", "/a", "a/", "x.lock", "a@{1}", "a:b",
+    ] {
+        let (status, _) = broker.commit(|b| b["branch"] = json!(branch)).await;
+        assert_eq!(status, 400, "{branch:?}");
+    }
+    let file = json!({"path": "a", "content": ""});
+    for files in [json!([]), json!([file, file]), json!(vec![&file; 101])] {
+        assert_eq!(broker.commit(|b| b["files"] = files.clone()).await.0, 400);
+    }
+    assert_eq!(
+        broker.commit(|b| b["expectedHead"] = json!("main")).await.0,
+        400
+    );
+    assert_eq!(broker.commit(|b| b["force"] = json!(true)).await.0, 422);
+    let large = "x".repeat(6 * 1024 * 1024);
+    let (status, _) = broker
+        .commit(|b| b["files"][0]["content"] = json!(large))
+        .await;
+    assert_eq!(status, 413);
+    let github = broker.github.clone();
+    assert!(github.lock().unwrap().commits.is_empty());
+
+    let bad = broker
+        .get("/api/repositories/ada/a%2Fb/head?branch=main")
+        .await;
+    assert_eq!(bad.status(), 400);
+    let unknown = broker
+        .get("/api/repositories/ada/other/head?branch=main")
+        .await;
+    assert_eq!(unknown.status(), 404);
+}
+
+#[tokio::test]
+async fn a_commit_is_finished_and_logged_even_if_the_page_closes() {
+    let mut broker = Broker::start().await;
+    broker.sign_in().await;
+    let body = json!({
+        "branch": "main", "expectedHead": START, "message": "slow",
+        "files": [{"path": "a", "content": ""}]
+    });
+    let body = body.to_string();
+    let request = format!(
+        "POST /api/repositories/ada/notes/commits HTTP/1.1\r\nHost: x\r\nOrigin: {STUDIO}\r\n\
+         Cookie: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        broker.cookie_header(),
+        body.len(),
+    );
+    // A plain connection, to be sure that it really closes.
+    let address = broker.url.strip_prefix("http://").unwrap();
+    let mut page = std::net::TcpStream::connect(address).unwrap();
+    page.write_all(request.as_bytes()).unwrap();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    drop(page);
+    tokio::time::sleep(Duration::from_millis(1000)).await;
+    assert_eq!(broker.github.lock().unwrap().commits.len(), 1);
+    assert!(broker.stop().contains("/commits 200"));
+}
+
+#[tokio::test]
+async fn cookies_are_locked_down_on_https() {
+    let mut broker = Broker::start_at("https://auth.example.org").await;
+    let response = broker.get("/login").await;
+    let cookie = response.headers()["set-cookie"].to_str().unwrap();
+    assert!(cookie.starts_with("__Host-hypomnema_login="));
+    assert!(cookie.ends_with("; Secure"));
+    let redirect = parameter(&location(&response), "redirect_uri");
+    assert_eq!(redirect, "https://auth.example.org/callback");
+}
+
+#[test]
+fn it_will_not_start_without_credentials() {
+    let output = Command::new(env!("CARGO_BIN_EXE_hypomnema-github-auth"))
+        .current_dir(std::env::temp_dir())
+        .env_remove("GITHUB_CLIENT_ID")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("GITHUB_CLIENT_ID is not set"));
+}

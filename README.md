@@ -62,6 +62,13 @@ pnpm tauri android init --skip-targets-install
 pnpm tauri android build --debug --apk --target aarch64
 ```
 
+### GitHub broker
+
+Holds the GitHub App's secret so the browser never does (D13). Put `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`
+in `services/github-auth/.env`, which Git ignores, then run it from that folder with `cargo run`. The app needs
+the callback URL `http://localhost:8787/callback` and *Contents: read and write*. Other settings are in
+`src/config.rs`. Its tests use a fake GitHub and need no credentials.
+
 ## Layout
 
 ```text
@@ -74,6 +81,7 @@ crates/wasm/       browser bindings for the core
 packages/core/     typed TypeScript access to the bindings
 packages/sandbox/  runs JavaScript and Python examples in isolation
 packages/renderer/ turns a page into HTML, for preview and published pages
+services/github-auth/ signs people in to GitHub and makes commits
 tests/parity/      native output that the browser must reproduce exactly
 tests/fixtures/    sample source files shared by all implementations
 docs/              decisions and design notes

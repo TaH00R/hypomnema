@@ -1,0 +1,232 @@
+use std::time::Duration;
+
+use base64::{Engine, engine::general_purpose::STANDARD};
+use reqwest::{Client, RequestBuilder, StatusCode, redirect};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::{config::Config, error::Error, input::Commit};
+
+const API_VERSION: &str = "2026-03-10";
+
+/// Everything this service asks of GitHub. Hosts come only from the configuration.
+pub struct GitHub {
+    client: Client,
+}
+
+/// Has no `Debug`, so it cannot be printed by accident.
+pub struct Token {
+    pub access_token: String,
+    pub lifetime: Duration,
+}
+
+#[derive(Serialize)]
+pub struct Repository {
+    owner: String,
+    name: String,
+    private: bool,
+    default_branch: String,
+}
+
+impl GitHub {
+    pub fn new() -> Self {
+        let client = Client::builder()
+            .user_agent("hypomnema-github-auth")
+            .timeout(Duration::from_secs(20))
+            // A redirect could carry credentials to another host.
+            .redirect(redirect::Policy::none())
+            .build()
+            .expect("HTTP client");
+        Self { client }
+    }
+
+    pub async fn exchange_code(
+        &self,
+        config: &Config,
+        code: &str,
+        verifier: &str,
+    ) -> Result<Token, Error> {
+        #[derive(Deserialize)]
+        struct Reply {
+            access_token: Option<String>,
+            expires_in: Option<u64>,
+        }
+        let request = self
+            .client
+            .post(format!("{}/login/oauth/access_token", config.github_url))
+            .header("Accept", "application/json")
+            .form(&[
+                ("client_id", config.client_id.as_str()),
+                ("client_secret", &config.client_secret),
+                ("code", code),
+                ("redirect_uri", &config.callback_url()),
+                ("code_verifier", verifier),
+            ]);
+        let reply: Reply = serde_json::from_value(send(request).await?)
+            .map_err(|_| Error::github("GitHub sent an unexpected reply"))?;
+        // GitHub reports a bad code with status 200 and no token.
+        let access_token = reply
+            .access_token
+            .ok_or_else(|| Error::github("GitHub did not accept the sign-in. Try again"))?;
+        let lifetime = Duration::from_secs(reply.expires_in.unwrap_or(8 * 60 * 60));
+        Ok(Token {
+            access_token,
+            lifetime,
+        })
+    }
+
+    pub async fn revoke(&self, config: &Config, token: &str) -> Result<(), Error> {
+        let url = format!(
+            "{}/applications/{}/token",
+            config.github_api_url, config.client_id
+        );
+        let request = self
+            .client
+            .delete(url)
+            .basic_auth(&config.client_id, Some(&config.client_secret))
+            .json(&json!({ "access_token": token }));
+        send(request).await.map(|_| ())
+    }
+
+    /// Repositories that both the person and the app installation can reach.
+    pub async fn repositories(
+        &self,
+        config: &Config,
+        token: &str,
+    ) -> Result<Vec<Repository>, Error> {
+        let base = &config.github_api_url;
+        let get = |url: String| send(self.client.get(url).bearer_auth(token));
+        let installations = get(format!("{base}/user/installations?per_page=100")).await?;
+        let mut found = Vec::new();
+        for installation in list(&installations["installations"]) {
+            let Some(id) = installation["id"].as_u64() else {
+                continue;
+            };
+            for page in 1.. {
+                let url =
+                    format!("{base}/user/installations/{id}/repositories?per_page=100&page={page}");
+                let reply = get(url).await?;
+                let repositories = list(&reply["repositories"]);
+                found.extend(repositories.iter().filter_map(|repository| {
+                    Some(Repository {
+                        owner: repository["owner"]["login"].as_str()?.to_owned(),
+                        name: repository["name"].as_str()?.to_owned(),
+                        private: repository["private"].as_bool()?,
+                        default_branch: repository["default_branch"].as_str()?.to_owned(),
+                    })
+                }));
+                if repositories.len() < 100 {
+                    break;
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// The commit a branch points to.
+    pub async fn head(
+        &self,
+        config: &Config,
+        token: &str,
+        owner: &str,
+        name: &str,
+        branch: &str,
+    ) -> Result<String, Error> {
+        const QUERY: &str = "query($owner: String!, $name: String!, $ref: String!) {
+            repository(owner: $owner, name: $name) { ref(qualifiedName: $ref) { target { oid } } }
+        }";
+        let variables = json!({
+            "owner": owner, "name": name, "ref": format!("refs/heads/{branch}"),
+        });
+        let reply = self.graphql(config, token, QUERY, variables).await?;
+        reply["data"]["repository"]["ref"]["target"]["oid"]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(Error::not_found)
+    }
+
+    /// Adds one commit, only if the branch still points to `commit.expected_head`. GitHub
+    /// checks and moves the branch in a single step, so no one else's work can be lost.
+    pub async fn commit(
+        &self,
+        config: &Config,
+        token: &str,
+        owner: &str,
+        name: &str,
+        commit: &Commit,
+    ) -> Result<String, Error> {
+        const MUTATION: &str = "mutation($input: CreateCommitOnBranchInput!) {
+            createCommitOnBranch(input: $input) { commit { oid } }
+        }";
+        let additions: Vec<Value> = commit
+            .files
+            .iter()
+            .map(|file| json!({ "path": file.path, "contents": STANDARD.encode(&file.content) }))
+            .collect();
+        let variables = json!({ "input": {
+            "branch": {
+                "repositoryNameWithOwner": format!("{owner}/{name}"),
+                "branchName": commit.branch,
+            },
+            "expectedHeadOid": commit.expected_head,
+            "message": { "headline": commit.message },
+            "fileChanges": { "additions": additions },
+        }});
+        let reply = self.graphql(config, token, MUTATION, variables).await?;
+        let created = &reply["data"]["createCommitOnBranch"]["commit"]["oid"];
+        if let Some(oid) = created.as_str() {
+            return Ok(oid.to_owned());
+        }
+        // GitHub does not document its error for a moved branch, so look at the branch itself.
+        let head = self.head(config, token, owner, name, &commit.branch);
+        let head = head.await?;
+        if head != commit.expected_head {
+            return Err(Error::stale(head));
+        }
+        let reason = reply["errors"][0]["message"].as_str().unwrap_or("unknown");
+        Err(Error::github(format!(
+            "GitHub refused the commit: {reason}"
+        )))
+    }
+
+    async fn graphql(
+        &self,
+        config: &Config,
+        token: &str,
+        query: &str,
+        variables: Value,
+    ) -> Result<Value, Error> {
+        let request = self
+            .client
+            .post(format!("{}/graphql", config.github_api_url))
+            .bearer_auth(token)
+            .json(&json!({ "query": query, "variables": variables }));
+        send(request).await
+    }
+}
+
+fn list(value: &Value) -> &[Value] {
+    value.as_array().map_or(&[], Vec::as_slice)
+}
+
+/// Error texts here are our own: a library's message could include a URL or header.
+async fn send(request: RequestBuilder) -> Result<Value, Error> {
+    let request = request.header("X-GitHub-Api-Version", API_VERSION);
+    let response = request
+        .send()
+        .await
+        .map_err(|_| Error::github("GitHub could not be reached, or did not answer in time"))?;
+    match response.status() {
+        StatusCode::NO_CONTENT => Ok(Value::Null),
+        status if status.is_success() => response
+            .json()
+            .await
+            .map_err(|_| Error::github("GitHub sent an unexpected reply")),
+        StatusCode::UNAUTHORIZED => Err(Error::signed_out()),
+        StatusCode::NOT_FOUND => Err(Error::not_found()),
+        StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS => Err(Error::github(
+            "GitHub refused the request. You may have reached its limit; try again later",
+        )),
+        status => Err(Error::github(format!("GitHub answered {status}"))),
+    }
+}

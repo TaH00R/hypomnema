@@ -47,7 +47,7 @@ Owners use the §11 split: **A** core/platform, **B** editor/reader. Swap as nee
 - [x] **P0.5 Editor proof** (B). `apps/studio-web` with Tiptap: paragraph, heading, equation, and an opaque
       block for unknown types; saves to IndexedDB. *Check:* edit, reload, get the same page; the
       `unknown-block` fixture survives an edit elsewhere on the page.
-- [ ] **P0.6 GitHub auth proof** (A). Read current official docs, then build the smallest broker that
+- [x] **P0.6 GitHub auth proof** (A). Read current official docs, then build the smallest broker that
       connects a GitHub App and commits one file to a test repository. *Check:* commit appears; a stale base
       commit is refused; no secret reaches the browser. Record endpoints and permissions in DECISIONS.
 - [x] **P0.7 Execution sandbox proof** (B). Run JS and Pyodide in a sandboxed opaque-origin frame plus
@@ -85,6 +85,9 @@ Repository layout detection (D7) is spread over these phases:
   HYPOMNEMA project, a code repo and a notes repo each give the expected suggestion, and no existing file changes.
 - Phase 2: notebook conversion, once code blocks exist.
 - Phase 5: the same detection on GitHub repositories, reviewed before the first commit.
+
+Also in Phase 5: let people who host their own broker create the GitHub App from a manifest instead of filling in
+GitHub's form by hand (check the current docs first).
 
 Dependencies that allow overlap: Phase 3's runtime needs only the schema, so it can run beside Phase 2.
 Phase 5's merge logic is pure Rust and can start once Phase 1 fixes the document model.
