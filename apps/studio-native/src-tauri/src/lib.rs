@@ -3,6 +3,9 @@
 //! Page content reaches the system in two ways only: `save_file`, which always asks the person
 //! where to, and links, which open in their browser. See `docs/THREAT_MODEL.md` (17).
 
+#[cfg(target_os = "linux")]
+mod appimage;
+
 use base64::{Engine, engine::general_purpose::STANDARD};
 use std::{io::Write, sync::Mutex};
 use tauri::{
@@ -71,7 +74,13 @@ fn may_visit(app: &AppHandle, url: &Url) -> bool {
     if target == Target::Outside {
         // Not here: on Android it waits for the thread that asks us.
         let (app, url) = (app.clone(), url.to_string());
-        std::thread::spawn(move || app.opener().open_url(url, None::<&str>));
+        std::thread::spawn(move || {
+            #[cfg(target_os = "linux")]
+            if appimage::is_one() && appimage::run("xdg-open", &[url.as_ref()]) {
+                return;
+            }
+            _ = app.opener().open_url(url, None::<&str>);
+        });
     }
     target == Target::Here
 }
@@ -107,8 +116,17 @@ fn receive(app: &AppHandle, urls: &[Url], is_loaded: bool) {
 pub fn open(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     // An AppImage is not installed, so nobody else tells the system about our links.
     #[cfg(target_os = "linux")]
-    if std::env::var_os("APPIMAGE").is_some() {
+    if appimage::is_one() {
+        // Writes the file that describes the app, but then fails; see `appimage`.
         _ = app.deep_link().register_all();
+        let folder = app.path().data_dir()?.join("applications");
+        appimage::run("update-desktop-database", &[folder.as_ref()]);
+        let args = [
+            "default",
+            "hypomnema-studio-handler.desktop",
+            "x-scheme-handler/hypomnema",
+        ];
+        appimage::run("xdg-mime", &args.map(AsRef::as_ref));
     }
     receive(
         app,

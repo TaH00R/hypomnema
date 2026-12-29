@@ -348,6 +348,7 @@ The same studio in a Tauri window. Everything that differs is in `native.ts`, `n
   browser. No plugin is open to the page. The window itself shows only the studio and the two video players.
 - **Questions use our own dialog.** The dialog plugin replaces `confirm` with one that answers later, which counts as yes.
 - **YouTube and Vimeo refuse pages without a web address.** That is what macOS and Linux apps are, so there they are links.
+- **An AppImage's libraries break the system's programs,** so `appimage.rs` starts the browser and registers links without them.
 - **Android** has its own `MainActivity.kt` for the keyboard and the back button. The rest of its project is generated.
 - **Releases** are built by GitHub for a tag and wait as a draft. Android's signing key is a repository secret, and
   updates only install with the same one. Windows and macOS warn, because their certificates cost money.
