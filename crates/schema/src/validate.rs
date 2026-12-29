@@ -200,7 +200,8 @@ fn validate_content(block: &Block, push: &mut impl FnMut(Severity, IssueKind)) {
 }
 
 /// Styles a run of text can have. See D8 in `docs/DECISIONS.md`.
-const MARKS: [&str; 4] = ["bold", "code", "italic", "strike"];
+/// The text of a `math` run is LaTeX.
+const MARKS: [&str; 5] = ["bold", "code", "italic", "math", "strike"];
 
 fn validate_text(text: &Value, push: &mut impl FnMut(Severity, IssueKind)) {
     let marks = |run: &Value| match run.get("marks") {

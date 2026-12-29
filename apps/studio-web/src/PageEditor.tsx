@@ -11,6 +11,7 @@ import {
   Eye,
   FileDown,
   Italic,
+  Radical,
   LoaderCircle,
   Lock,
   Redo2,
@@ -311,7 +312,16 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
         </button>
       ))}
       <hr />
-      <button className="quiet" aria-label="Insert equation" disabled={disabled} onClick={insertEquation}>
+      <button
+        className="quiet"
+        aria-label="Insert formula in the text"
+        title="Formula inside a sentence (Ctrl+M, or type $x^2$)"
+        disabled={disabled}
+        onClick={() => editor.commands.insertContent({ type: "inlineMath" })}
+      >
+        <Radical aria-hidden /> Formula
+      </button>
+      <button className="quiet" title="Formula on its own line" aria-label="Insert equation" disabled={disabled} onClick={insertEquation}>
         <Sigma aria-hidden /> Equation
       </button>
     </div>

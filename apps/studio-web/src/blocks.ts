@@ -5,7 +5,7 @@ import type { Node } from "@tiptap/pm/model";
 
 // The only place that knows both our format and Tiptap's (D8).
 
-/** Our mark names are the same as Tiptap's. Sorted, which is the order we store. */
+/** Our mark names are the same as Tiptap's, except `math`, which is a node there. */
 const MARKS = ["bold", "code", "italic", "strike"];
 
 type Run = { text: string; marks?: { type: string }[] };
@@ -49,9 +49,13 @@ function textToNodes(text: unknown): JSONContent[] | undefined {
     if (Object.keys(unknown).length > 0 || !Array.isArray(marks)) return undefined;
     for (const mark of marks as unknown[]) {
       if (!isObject(mark) || Object.keys(mark).length !== 1) return undefined;
-      if (!MARKS.includes(mark["type"] as string)) return undefined;
+      if (!MARKS.includes(mark["type"] as string) && mark["type"] !== "math") return undefined;
     }
-    const styled = marks as { type: string }[];
+    const styled = (marks as { type: string }[]).filter(({ type }) => type !== "math");
+    if (styled.length < marks.length) {
+      nodes.push({ type: "inlineMath", attrs: { latex: text }, marks: styled });
+      continue;
+    }
     (text as string).split("\n").forEach((line, index) => {
       if (index > 0) nodes.push({ type: "hardBreak", marks: styled });
       if (line) nodes.push({ type: "text", text: line, marks: styled });
@@ -63,9 +67,13 @@ function textToNodes(text: unknown): JSONContent[] | undefined {
 function nodeToText(node: Node): Run[] {
   const runs: Run[] = [];
   node.forEach((child) => {
+    const isMath = child.type.name === "inlineMath";
     const text = child.type.name === "hardBreak" ? "\n" : (child.text ?? "");
     const marks = child.marks.map((mark) => ({ type: mark.type.name }));
-    marks.sort((a, b) => MARKS.indexOf(a.type) - MARKS.indexOf(b.type));
+    if (isMath) marks.push({ type: "math" });
+    // Alphabetical, which is the order we store.
+    marks.sort((a, b) => (a.type < b.type ? -1 : 1));
+    if (isMath) return void runs.push({ text: child.attrs["latex"] as string, marks });
     const last = runs.at(-1);
     if (last && JSON.stringify(last.marks ?? []) === JSON.stringify(marks)) last.text += text;
     else runs.push(marks.length ? { text, marks } : { text });

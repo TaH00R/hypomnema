@@ -54,6 +54,8 @@ never stored. Heading levels run from 2 to 6 because the page title is level 1.
 The editor shows a block as an uneditable placeholder whenever it cannot represent it exactly: unknown types,
 newer versions, unknown marks or malformed data. Saving goes through `split_page`/`join_page`, which change only
 the fields the editor names, so unknown fields survive.
+A formula inside a sentence is a run with the mark `math`, whose text is LaTeX. Versions that do not know the mark
+warn and keep it, and still show the source.
 
 ### D9. One TypeScript renderer, run wherever the page is built (2026-12-29)
 Settles Q1. `packages/renderer` turns a page into HTML for the studio preview, for export in the browser and for

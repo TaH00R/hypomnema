@@ -15,7 +15,19 @@ body { margin: 0; }
   background: light-dark(#f0f0eb, #2b2b28);
   font-size: 0.9em;
 }
-.hyp-equation { margin: 1.25rem 0; overflow: auto hidden; }
+/* The shadows show that a long formula continues; the covers hide them at its ends. */
+.hyp-equation {
+  --cover: var(--hyp-canvas, Canvas);
+  --shade: light-dark(rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.34));
+  margin: 1.25rem 0;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  background:
+    linear-gradient(to right, var(--cover) 30%, transparent) left / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--cover) 30%, transparent) right / 2.5rem 100% no-repeat local,
+    linear-gradient(to right, var(--shade), transparent) left / 0.9rem 100% no-repeat scroll,
+    linear-gradient(to left, var(--shade), transparent) right / 0.9rem 100% no-repeat scroll;
+}
 .hyp-unsupported {
   padding: 0.75rem;
   border: 1px dashed light-dark(#8a8a83, #77776f);

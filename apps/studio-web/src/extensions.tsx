@@ -1,9 +1,10 @@
-import { Extension, Node, mergeAttributes } from "@tiptap/core";
+import { Extension, InputRule, Node, PasteRule, mergeAttributes } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { blockToNode, isBlockSource } from "./blocks";
 import { EquationView, OpaqueView } from "./BlockViews";
+import { InlineMathView } from "./InlineMathView";
 import { newId } from "./ids";
 
 /** Gives every top-level block an ID and its original source, and keeps IDs unique. */
@@ -110,6 +111,53 @@ const Equation = Node.create({
   addNodeView: () => ReactNodeViewRenderer(EquationView),
 });
 
+/**
+ * `$x^2$`. No space just inside the signs, and no digit after them, so that prices such as
+ * "$5 and $10" stay text.
+ */
+const FORMULA = String.raw`(?<![\\$])\$([^\s$](?:[^$\n]*[^\s$\\])?)\$`;
+
+const InlineMath = Node.create({
+  name: "inlineMath",
+  group: "inline",
+  inline: true,
+  atom: true,
+  addAttributes() {
+    return {
+      latex: { default: "", parseHTML: (e) => e.getAttribute("data-math") ?? "" },
+    };
+  },
+  parseHTML: () => [{ tag: "span[data-math]" }],
+  renderHTML: ({ node }) => ["span", { "data-math": node.attrs["latex"] }, node.attrs["latex"]],
+  renderText: ({ node }) => `$${node.attrs["latex"]}$`,
+  addNodeView: () => ReactNodeViewRenderer(InlineMathView),
+  addKeyboardShortcuts() {
+    return {
+      "Mod-m": () => this.editor.commands.insertContent({ type: this.name }),
+    };
+  },
+  addInputRules() {
+    return [
+      new InputRule({
+        find: new RegExp(`${FORMULA}$`),
+        handler: ({ state, range, match }) => {
+          state.tr.replaceWith(range.from, range.to, this.type.create({ latex: match[1] }));
+        },
+      }),
+    ];
+  },
+  addPasteRules() {
+    return [
+      new PasteRule({
+        find: new RegExp(`${FORMULA}(?!\\d)`, "g"),
+        handler: ({ state, range, match }) => {
+          state.tr.replaceWith(range.from, range.to, this.type.create({ latex: match[1] }));
+        },
+      }),
+    ];
+  },
+});
+
 /** A block we cannot edit. Its source is carried along untouched. */
 const Opaque = Node.create({
   name: "opaque",
@@ -151,5 +199,6 @@ export const extensions = [
   BlockIdentity,
   BlockClipboard,
   Equation,
+  InlineMath,
   Opaque,
 ];

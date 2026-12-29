@@ -60,6 +60,13 @@ function Equation({ id, latex, display }: { id: string; latex: string; display: 
   return <div id={id} className="hyp-equation" dangerouslySetInnerHTML={{ __html: result.html }} />;
 }
 
+function InlineMath({ latex }: { latex: string }) {
+  if (latex.trim() === "") return null;
+  const result = renderEquation(latex, false);
+  if ("error" in result) return <code>{latex}</code>;
+  return <span dangerouslySetInnerHTML={{ __html: result.html }} />;
+}
+
 /** Innermost first. Text in a style we do not know is still shown, without the style. */
 const MARKS = [
   ["code", "code"],
@@ -75,14 +82,19 @@ function renderText(text: JsonValue | undefined): ReactNode[] | undefined {
   for (const run of text) {
     if (!isObject(run) || typeof run["text"] !== "string") return undefined;
     const marks = Array.isArray(run["marks"]) ? run["marks"] : [];
-    let node: ReactNode = run["text"].split("\n").map((line, index) => (
-      <Fragment key={index}>
-        {index > 0 && <br />}
-        {line}
-      </Fragment>
-    ));
+    const has = (mark: string) => marks.some((m) => isObject(m) && m["type"] === mark);
+    let node: ReactNode = has("math") ? (
+      <InlineMath latex={run["text"]} />
+    ) : (
+      run["text"].split("\n").map((line, index) => (
+        <Fragment key={index}>
+          {index > 0 && <br />}
+          {line}
+        </Fragment>
+      ))
+    );
     for (const [mark, Tag] of MARKS) {
-      if (marks.some((m) => isObject(m) && m["type"] === mark)) node = <Tag>{node}</Tag>;
+      if (has(mark)) node = <Tag>{node}</Tag>;
     }
     nodes.push(<Fragment key={nodes.length}>{node}</Fragment>);
   }

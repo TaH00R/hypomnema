@@ -1,0 +1,90 @@
+{
+  "blocks": [
+    {
+      "data": {
+        "level": 2,
+        "text": [
+          {
+            "text": "Why "
+          },
+          {
+            "marks": [
+              {
+                "type": "math"
+              }
+            ],
+            "text": "\\nabla f"
+          },
+          {
+            "text": " matters"
+          }
+        ]
+      },
+      "id": "b_im_1",
+      "type": "heading",
+      "version": 1
+    },
+    {
+      "data": {
+        "text": [
+          {
+            "text": "Let "
+          },
+          {
+            "marks": [
+              {
+                "type": "math"
+              }
+            ],
+            "text": "A \\in \\mathbb{R}^{n \\times n}"
+          },
+          {
+            "marks": [
+              {
+                "type": "math"
+              }
+            ],
+            "text": "b"
+          },
+          {
+            "text": " be "
+          },
+          {
+            "marks": [
+              {
+                "type": "bold"
+              },
+              {
+                "type": "math"
+              }
+            ],
+            "text": "x > 0"
+          },
+          {
+            "text": ", broken "
+          },
+          {
+            "marks": [
+              {
+                "type": "math"
+              }
+            ],
+            "text": "\\frac{<b>"
+          },
+          {
+            "text": "."
+          }
+        ]
+      },
+      "id": "b_im_2",
+      "type": "paragraph",
+      "version": 1
+    }
+  ],
+  "id": "p_inline_math",
+  "schemaVersion": 1,
+  "slug": "inline-math",
+  "status": "draft",
+  "title": "Inline math",
+  "visibility": "private"
+}

@@ -76,13 +76,19 @@ preferred technology fails its check, change it now.
 - [ ] **P1.4 Save to GitHub, basic** (moved up from Phase 5). Connect, pick a repository, confirm the layout, review
       the changed files, commit; open a workspace from a repository. *Check:* a stale branch is refused without
       losing local work; files outside the layout are never changed.
+- [x] **P1.4a Formulas in sentences** (moved up from Phase 2). *Check:* they survive save, copy and paste, work by
+      keyboard, and look the same in the editor, preview and saved page; long formulas show that they scroll.
+- [ ] **P1.9 Site with sections and themes** (moved up, with parts of Phase 4). Public pages become one linked
+      static site with top and side menus, section pages, themes and section colours. *Check:* private pages are
+      absent everywhere; works at a domain root and in a subfolder; accessible in every theme, light and dark.
+- [ ] **P1.10 Publish** (basic part of Phase 5). Put the site on GitHub Pages after a review. *Check:* nothing is
+      published without confirmation; a second publish updates the site; the source branch is not touched.
 - [ ] **P1.5 Backup.** Export and import a whole project as a file. *Check:* export → import gives equal content.
 - [ ] **P1.6 Revisions and recovery.** Checkpoints, restore, storage-full handling, migrations. *Check:* kill the app
       mid-edit and recover; a full disk gives a clear message and loses nothing; a v0 fixture migrates.
 - [ ] **P1.7 Real folders on desktop.** Atomic writes, outside changes noticed. *Check:* kill the app mid-save and
       the file is intact; an outside edit is never overwritten silently.
 - [ ] **P1.8 Markdown.** Convert `.md` files to lessons. *Check:* originals stay and unsupported parts are reported.
-- [ ] **P1.9 Minimal site.** Build public pages into a linked static site. *Check:* private pages are absent.
 
 ## Phases 1–7
 
