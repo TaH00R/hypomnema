@@ -1,8 +1,9 @@
-import type { Block, JsonValue, Page } from "@hypomnema/core";
+import { runScene, type Block, type JsonValue, type Page } from "@hypomnema/core";
 import { Fragment, type ReactNode } from "react";
 import { renderEquation } from "./equation";
 import type { FindImage } from "./images";
 import { isValidLink } from "./links";
+import { isEmpty, readSimulation, simulationHtml, type Simulation } from "./simulation";
 
 // Preview and published pages both come from here, so nothing in this file may depend on
 // where it runs: no effects, no browser APIs, no clock or random values.
@@ -58,6 +59,10 @@ function BlockView({ block, findPage, findImage }: BlockProps) {
     if (type === "image" && typeof data["file"] === "string") {
       return <Picture id={id} data={data} src={findImage(data["file"])} />;
     }
+    if (type === "simulation") {
+      const scene = readSimulation(data);
+      if (scene) return <SimulationFigure id={id} scene={scene} />;
+    }
     if (type === "divider") return <hr id={id} />;
     if (type === "code" && typeof data["code"] === "string") {
       return (
@@ -110,6 +115,19 @@ function BlockView({ block, findPage, findImage }: BlockProps) {
     <p id={id} className="hyp-unsupported">
       This part of the page (“{type}”) cannot be shown here.
     </p>
+  );
+}
+
+/** A picture of it. `mountSimulation` can then make it live. */
+function SimulationFigure({ id, scene }: { id: string; scene: Simulation }) {
+  if (isEmpty(scene)) return null;
+  return (
+    <figure
+      id={id}
+      className="hyp-simulation"
+      data-simulation={JSON.stringify(scene)}
+      dangerouslySetInnerHTML={{ __html: simulationHtml(scene, runScene, id) }}
+    />
   );
 }
 

@@ -10,3 +10,4 @@ dist-e2e/
 /.tools/
 /packages/core/src/wasm/
 test-results/
+/packages/player/src/wasm/

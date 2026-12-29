@@ -1,14 +1,16 @@
 use std::f64::consts;
 
-use crate::{Expr, Function, MAX_NESTING, MAX_SOURCE_CHARS, Op, ParseError};
+use crate::{Definition, Expr, Function, MAX_NESTING, MAX_SOURCE_CHARS, Op, Own, ParseError};
 
-pub fn parse(source: &str) -> Result<Expr, ParseError> {
+pub fn parse(source: &str, definition: Option<&Definition>) -> Result<Expr, ParseError> {
     let mut parser = Parser {
         chars: source.chars().take(MAX_SOURCE_CHARS + 1).collect(),
         position: 0,
         depth: 0,
         ops: Vec::new(),
         variables: Vec::new(),
+        definition,
+        own: None,
     };
     if parser.chars.len() > MAX_SOURCE_CHARS {
         parser.position = MAX_SOURCE_CHARS;
@@ -19,23 +21,26 @@ pub fn parse(source: &str) -> Result<Expr, ParseError> {
         None => Ok(Expr {
             ops: parser.ops,
             variables: parser.variables,
+            own: parser.own.map(Box::new),
         }),
         Some(')') => Err(parser.error("this ')' has no matching '('")),
         Some(_) => Err(parser.error("expected an operator such as + or *")),
     }
 }
 
-struct Parser {
+struct Parser<'a> {
     chars: Vec<char>,
     position: usize,
     depth: usize,
     ops: Vec<Op>,
     variables: Vec<String>,
+    definition: Option<&'a Definition>,
+    own: Option<Own>,
 }
 
 type Parsed = Result<(), ParseError>;
 
-impl Parser {
+impl Parser<'_> {
     /// The next character that is not a space.
     fn peek(&mut self) -> Option<char> {
         while self.current().is_some_and(char::is_whitespace) {
@@ -172,6 +177,9 @@ impl Parser {
             self.position += 1;
         }
         let name: String = self.chars[start..self.position].iter().collect();
+        if let Some(definition) = self.definition.filter(|d| d.name == name) {
+            return self.own(definition);
+        }
         if self.peek() == Some('(') {
             let Some(function) = function(&name) else {
                 self.position = start;
@@ -184,17 +192,44 @@ impl Parser {
         if function(&name).is_some() {
             return Err(self.error(format!("'{name}' needs a value, as in {name}(x)")));
         }
-        self.ops.push(match name.as_str() {
+        let op = match name.as_str() {
             "pi" => Op::Number(consts::PI),
             "e" => Op::Number(consts::E),
-            _ => {
-                let known = self.variables.iter().position(|v| *v == name);
-                Op::Variable(known.unwrap_or_else(|| {
-                    self.variables.push(name);
-                    self.variables.len() - 1
-                }))
-            }
-        });
+            _ => Op::Variable(self.variable(&name)),
+        };
+        self.ops.push(op);
+        Ok(())
+    }
+
+    fn variable(&mut self, name: &str) -> usize {
+        let known = self.variables.iter().position(|v| v == name);
+        known.unwrap_or_else(|| {
+            self.variables.push(name.to_owned());
+            self.variables.len() - 1
+        })
+    }
+
+    /// A call of the author's function, after its name.
+    fn own(&mut self, definition: &Definition) -> Parsed {
+        let is_slope = matches!(self.peek(), Some('\'' | '’'));
+        if is_slope {
+            self.position += 1;
+        }
+        if self.peek() != Some('(') {
+            let name = &definition.name;
+            return Err(self.error(format!("'{name}' needs a value, as in {name}(x)")));
+        }
+        if self.own.is_none() {
+            let body = definition.body.clone();
+            let from = body
+                .variables()
+                .iter()
+                .map(|name| (*name != definition.variable).then(|| self.variable(name)));
+            let from = from.collect();
+            self.own = Some(Own { body, from });
+        }
+        self.group()?;
+        self.ops.push(if is_slope { Op::OwnSlope } else { Op::Own });
         Ok(())
     }
 }

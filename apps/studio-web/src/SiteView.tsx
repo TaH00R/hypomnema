@@ -1,4 +1,5 @@
-import { planSite, type Edit, type Files, type Item, type Project, type SitePlan } from "@hypomnema/core";
+import { planSite, runScene, type Edit, type Files, type Item, type Project, type SitePlan } from "@hypomnema/core";
+import { mountSimulation } from "@hypomnema/renderer/simulation";
 import { listPages, renderSite, renderSitePage, type Styles } from "@hypomnema/renderer/site";
 import { pack } from "./backup";
 import { Download, Monitor, Send, Smartphone } from "lucide-react";
@@ -256,6 +257,7 @@ function Preview({ plan, files, styles, phone }: PreviewProps) {
   const onLoad = () => {
     const page = frame.current?.contentDocument;
     if (!page) return;
+    for (const figure of page.querySelectorAll<HTMLElement>("[data-simulation]")) mountSimulation(figure, runScene);
     const follow = (event: MouseEvent) => {
       const link = (event.target as Element).closest?.("a");
       const target = link?.getAttribute("href");

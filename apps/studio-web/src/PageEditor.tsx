@@ -1,5 +1,6 @@
-import { joinPage, parsePage, splitPage, validatePage, type Page } from "@hypomnema/core";
+import { joinPage, parsePage, runScene, splitPage, validatePage, type Page } from "@hypomnema/core";
 import { PageView, type FindImage } from "@hypomnema/renderer";
+import { mountSimulation } from "@hypomnema/renderer/simulation";
 import type { Node } from "@tiptap/pm/model";
 import { EditorContent, useEditor } from "@tiptap/react";
 import {
@@ -123,6 +124,14 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages, a
     setPreview({ page, findImage: await loadImages(place, page) });
   };
 
+  const main = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!preview) return;
+    const figures = main.current!.querySelectorAll<HTMLElement>(".hyp-page [data-simulation]");
+    const ends = [...figures].map((figure) => mountSimulation(figure, runScene));
+    return () => ends.forEach((end) => end());
+  }, [preview]);
+
   useEffect(() => {
     onReady(() => autosave.flush());
     const onHide = () => {
@@ -161,7 +170,7 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages, a
   };
 
   return (
-    <main>
+    <main ref={main}>
       <div className="bar">
         {lead}
         <span role="status" className={status.state === "failed" ? "error" : "hint"}>

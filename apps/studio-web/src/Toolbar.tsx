@@ -4,6 +4,7 @@ import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import {
   Bold,
+  ChartSpline,
   Code,
   CodeXml,
   Heading2,
@@ -106,6 +107,12 @@ const INSERTS: Insert[] = [
     run: (editor) => editor.chain().focus().setNode("codeBlock").run(),
   },
   { name: "Picture", Icon: Image, words: "image photo drawing", run: chooseImages },
+  {
+    name: "Simulation",
+    Icon: ChartSpline,
+    words: "chart graph plot slider interactive animation experiment",
+    run: (editor) => void insertBlock(editor, { type: "simulation" }),
+  },
   { name: "Equation", Icon: Sigma, words: "math formula latex", run: insertEquation },
   {
     name: "Quote",

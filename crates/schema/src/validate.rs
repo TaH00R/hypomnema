@@ -145,7 +145,7 @@ pub fn validate_page(page: &Page) -> Vec<Issue> {
 fn supported_version(kind: &str) -> Option<u32> {
     match kind {
         "paragraph" | "heading" | "equation" | "list" | "code" | "table" | "quote" | "callout"
-        | "divider" | "image" => Some(1),
+        | "divider" | "image" | "simulation" => Some(1),
         _ => None,
     }
 }
@@ -225,6 +225,7 @@ fn validate_content(block: &Block, push: &mut impl FnMut(Severity, IssueKind)) {
         }
         "list" => validate_list(data, push),
         "table" => validate_table(data, push),
+        "simulation" => validate_simulation(data, push),
         _ => {}
     }
 }
@@ -291,6 +292,47 @@ fn validate_table(table: &Value, push: &mut impl FnMut(Severity, IssueKind)) {
     );
     for cell in rows.into_iter().flatten() {
         validate_text(cell, push);
+    }
+}
+
+/// Only the shape. Whether the formulas work is known when it runs, and is shown there.
+fn validate_simulation(data: &Value, push: &mut impl FnMut(Severity, IssueKind)) {
+    let mut require = |field, expected, valid: bool| {
+        if !valid {
+            push(Severity::Error, IssueKind::InvalidField { field, expected });
+        }
+    };
+    let texts = |item: &Value, fields: &[&str]| fields.iter().all(|f| item[*f].is_string());
+    let all = |list: &Value, texts_of: &[&str], numbers: &[&str]| {
+        let valid = |item: &Value| {
+            texts(item, texts_of) && numbers.iter().all(|field| item[*field].is_number())
+        };
+        list.as_array().is_some_and(|items| items.iter().all(valid))
+    };
+    for field in ["title", "note", "function"] {
+        let text = data.get(field);
+        require(field, "text", text.is_none_or(|text| text.is_string()));
+    }
+    let controls = all(
+        &data["controls"],
+        &["name", "label"],
+        &["value", "min", "max"],
+    );
+    require("controls", "a list of numbers with their limits", controls);
+    if let Some(curves) = data.get("curves") {
+        let valid = all(curves, &["label", "formula"], &[]);
+        require("curves", "a list of formulas with labels", valid);
+        let has_axis = data["from"].is_number() && data["to"].is_number();
+        require("from", "the start and end of the axis", has_axis);
+    }
+    if let Some(steps) = data.get("steps") {
+        let point = steps.get("point");
+        let results = steps.get("results");
+        let valid = steps["count"].is_u64()
+            && all(&steps["values"], &["name", "start", "next"], &[])
+            && results.is_none_or(|results| all(results, &["label", "formula"], &[]))
+            && point.is_none_or(|point| texts(point, &["x", "y"]));
+        require("steps", "a repeated calculation", valid);
     }
 }
 

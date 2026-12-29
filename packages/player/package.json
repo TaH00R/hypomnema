@@ -1,0 +1,20 @@
+{
+  "name": "@hypomnema/player",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./player.js": "./dist/player.js"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hypomnema/renderer": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

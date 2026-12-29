@@ -2,6 +2,7 @@ import type { BlockEdit, JsonValue } from "@hypomnema/core";
 import { joinPage } from "@hypomnema/core";
 import type { JSONContent } from "@tiptap/core";
 import { CALLOUTS, isValidLink } from "@hypomnema/renderer";
+import { readSimulation } from "@hypomnema/renderer/simulation";
 import type { Node } from "@tiptap/pm/model";
 
 // The only place that knows both our format and Tiptap's (D8).
@@ -68,6 +69,8 @@ function dataToNode(type: unknown, data: Fields): JSONContent | undefined {
       const attrs = { file, alt, caption: caption ?? "", size: size ?? "", width, height };
       return { type, attrs };
     }
+    case "simulation":
+      return readSimulation(data) && { type, attrs: { scene: data } };
     case "divider":
       return { type: "horizontalRule" };
     case "list":
@@ -228,6 +231,11 @@ function nodeToData(node: Node): [type: string, data: Data | null] {
     case "image": {
       const optional = { caption: caption || null, size: size || null };
       return ["image", { file, alt, ...optional, width: width ?? null, height: height ?? null }];
+    }
+    case "simulation": {
+      const scene = node.attrs["scene"] as Data;
+      const removed = { title: null, note: null, function: null, curves: null, steps: null };
+      return ["simulation", { ...removed, ...scene }];
     }
     case "horizontalRule":
       return ["divider", {}];

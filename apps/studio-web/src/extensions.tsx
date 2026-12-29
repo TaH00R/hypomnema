@@ -13,11 +13,13 @@ import Link from "@tiptap/extension-link";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import CodeBlock from "@tiptap/extension-code-block";
 import { isValidLink, type Callout as CalloutKind } from "@hypomnema/renderer";
+import { readSimulation } from "@hypomnema/renderer/simulation";
 import StarterKit from "@tiptap/starter-kit";
 import { blockToNode, isBlockSource } from "./blocks";
 import { CalloutView, CodeView, EquationView, ImageView, OpaqueView } from "./BlockViews";
 import { InlineMathView } from "./InlineMathView";
 import { newId } from "./ids";
+import { SimulationView } from "./SimulationView";
 
 /** All nodes that can be at the top level. */
 const BLOCKS = [
@@ -33,6 +35,7 @@ const BLOCKS = [
   "horizontalRule",
   "equation",
   "image",
+  "simulation",
   "opaque",
 ];
 
@@ -309,6 +312,33 @@ const Image = Node.create({
   },
 });
 
+const readScene = (e: HTMLElement) => {
+  try {
+    return readSimulation(JSON.parse(e.getAttribute("data-scene") ?? ""));
+  } catch {
+    return undefined;
+  }
+};
+
+const Simulation = Node.create({
+  name: "simulation",
+  group: "block",
+  atom: true,
+  addAttributes() {
+    return {
+      /** Everything in the block, with details that this version does not know. */
+      scene: {
+        default: { controls: [] },
+        parseHTML: readScene,
+        renderHTML: ({ scene }) => ({ "data-scene": JSON.stringify(scene) }),
+      },
+    };
+  },
+  parseHTML: () => [{ tag: "div[data-scene]", getAttrs: (e) => (readScene(e) ? null : false) }],
+  renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes],
+  addNodeView: () => ReactNodeViewRenderer(SimulationView),
+});
+
 /** Joined cells are not in our format; pasted ones are taken apart. */
 const noSpans = { colspan: { default: 1, parseHTML: () => 1 }, rowspan: { default: 1, parseHTML: () => 1 } };
 
@@ -353,6 +383,7 @@ export const extensions = [
   BlockClipboard,
   Equation,
   Image,
+  Simulation,
   InlineMath,
   Opaque,
 ];

@@ -177,6 +177,26 @@ test("demo: publishing", async ({ page }) => {
   await film.save("demo-publishing");
 });
 
+test("demo: simulation", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Write your first page")).toBeVisible();
+  await newPage(page, "Learning rates");
+  await content(page).click();
+  const film = await Recorder.start(page);
+  await film.show(0.6);
+  await film.click(button(page, "Insert"), 1);
+  await film.click(page.getByRole("button", { name: "Simulation", exact: true }), 1.4);
+  const block = page.locator(".block.simulation");
+  await film.click(block.getByRole("button", { name: "Gradient descent" }), 2);
+  await film.click(button(page, "Preview"), 1.4);
+  const rate = page.locator(".hyp-page").getByRole("slider", { name: "Learning rate" });
+  await rate.focus();
+  // Coarse steps: a film of all of them would be long.
+  for (const _ of [1, 2, 3, 4, 5, 6, 7, 8, 9]) await film.press("PageUp", 0.45);
+  await film.show(1.4);
+  await film.save("demo-simulation");
+});
+
 test("demo: importing", async ({ page }) => {
   const broker = new FakeBroker({
     "README.md": "# My notes",

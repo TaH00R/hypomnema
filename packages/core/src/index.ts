@@ -1,7 +1,7 @@
 import type { BlockEdit, Issue, Page, PageParts } from "./generated/schema";
 import type { Change, Edit, Project, SitePlan, Suggestion } from "./generated/document";
 import type { Import, Notes } from "./generated/markdown";
-import type { Graph, Output } from "./generated/simulation";
+import type { Drawing, Graph, Output, SceneError } from "./generated/simulation";
 import init, {
   canonicalizePage,
   editProject as editProjectJson,
@@ -9,6 +9,7 @@ import init, {
   joinPage as joinPageJson,
   loadProject as loadProjectJson,
   newProject as newProjectJson,
+  runScene as runSceneJson,
   runSimulation as runSimulationJson,
   planSite as planSiteJson,
   suggestLayout as suggestLayoutJson,
@@ -116,6 +117,12 @@ export function suggestLayout(paths: string[]): Suggestion {
 export function runSimulation(graph: Graph, parameters: Record<string, number> = {}): Output {
   return JSON.parse(runSimulationJson(JSON.stringify(graph), JSON.stringify(parameters))) as Output;
 }
+
+/** Runs a simulation in a lesson. Mistakes in it are a result, not an exception. */
+export const runScene = (scene: unknown, settings: Record<string, number>) =>
+  JSON.parse(runSceneJson(JSON.stringify(scene), JSON.stringify(settings))) as
+    | { drawing: Drawing }
+    | { error: SceneError };
 
 function asText(page: Page | string): string {
   return typeof page === "string" ? page : JSON.stringify(page);

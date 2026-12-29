@@ -24,7 +24,7 @@ FONTS["vivid"] = FONTS["modern"]!;
 
 const cached = new Map<string, Promise<Styles>>();
 
-/** The website's style sheets, with their fonts inside. */
+/** The website's style sheets, with their fonts inside, and its script for simulations. */
 export function siteStyles(theme: string): Promise<Styles> {
   let styles = cached.get(theme);
   if (!styles) {
@@ -41,6 +41,11 @@ async function build(theme: string): Promise<Styles> {
       `@font-face{font-family:"${family}";font-style:${style};font-weight:400 700;` +
       `font-display:swap;src:url(${await fontData(url)}) format("woff2")}`,
   );
-  const [math, ...fonts] = await Promise.all([mathCss(), ...faces]);
-  return { theme: fonts.join("") + pageCss + siteCss, math };
+  const [math, { default: player }, ...fonts] = await Promise.all([
+    mathCss(),
+    // Large, so not a part of the studio's own script.
+    import("@hypomnema/player/player.js?raw"),
+    ...faces,
+  ]);
+  return { theme: fonts.join("") + pageCss + siteCss, math, player };
 }

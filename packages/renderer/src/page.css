@@ -86,3 +86,66 @@ body { margin: 0; }
 .hyp-callout:is([data-kind="definition"], [data-kind="theorem"]) { --tone: light-dark(#5f39a8, #c4abff); }
 .hyp-callout:is([data-kind="proof"], [data-kind="example"]) { --tone: light-dark(#4b5560, #b6bfc8); }
 .hyp-page a { color: var(--accent, light-dark(#0b655f, #6accc0)); }
+.hyp-simulation {
+  --s1: light-dark(#257de0, #338ced);
+  --s2: light-dark(#f47230, #e76624);
+  --s3: light-dark(#00b894, #00a888);
+  --s4: light-dark(#f2a600, #d28e05);
+  margin: 1.5rem 0;
+  padding: 1rem;
+  border: 1px solid light-dark(#d3d8d8, #3d4549);
+  border-radius: 10px;
+  font-size: 0.9375rem;
+}
+.hyp-simulation figcaption { margin-bottom: 0.75rem; font-size: 1.0625rem; font-weight: 600; }
+.hyp-simulation p { margin: 0.35rem 0; }
+.sim-controls label { display: grid; grid-template-columns: minmax(6rem, 11rem) 1fr 4.5rem; align-items: center; gap: 0.75rem; padding: 0.2rem 0; }
+.sim-controls input[type="range"] { width: 100%; border: 0; min-width: 0; margin: 0; padding: 0; accent-color: var(--s1); }
+.sim-controls input + span { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 30rem) {
+  .sim-controls label { grid-template-columns: 1fr 4.5rem; row-gap: 0; }
+  .sim-controls label > :first-child { grid-column: 1 / -1; }
+}
+.sim-buttons { display: flex; gap: 0.5rem; margin: 0.4rem 0 0.75rem; }
+.sim-buttons button {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid light-dark(#8a9292, #6b7478);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.sim-plot { position: relative; }
+.sim-plot > svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.sim-plot text { fill: currentColor; opacity: 0.75; font: 12px system-ui, sans-serif; }
+.sim-plot .grid { stroke: currentColor; opacity: 0.12; }
+.sim-plot .axis { stroke: currentColor; opacity: 0.5; }
+.sim-plot .cross { stroke: currentColor; opacity: 0.5; stroke-dasharray: 3 3; }
+.sim-plot .line { fill: none; stroke: var(--s1); stroke-width: 2.25; stroke-linejoin: round; }
+/* Told apart by their dashes too, not only by color. */
+.sim-plot .s2 { stroke: var(--s2); stroke-dasharray: 8 4; }
+.sim-plot .s3 { stroke: var(--s3); stroke-dasharray: 2.5 3.5; }
+.sim-plot .s4 { stroke: var(--s4); stroke-dasharray: 10 3 2 3; }
+.sim-plot :is(.s5, .s6, .s7, .s8, .s9, .s10, .s11, .s12) { stroke: currentColor; opacity: 0.6; }
+.sim-plot .trail { fill: none; stroke: currentColor; stroke-width: 1.25; opacity: 0.55; }
+.sim-plot :is(.dot, .end) { fill: currentColor; stroke: var(--hyp-canvas, Canvas); stroke-width: 1.5; }
+.hyp-simulation ul.sim-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.25rem 0; padding: 0; list-style: none; font-size: 0.875rem; }
+.sim-legend li { display: flex; align-items: center; gap: 0.4rem; margin: 0; }
+.sim-legend svg { width: 1.5rem; height: 0.625rem; }
+.hyp-simulation .sim-tip {
+  position: absolute;
+  top: 2rem;
+  right: 0.75rem;
+  margin: 0;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  background: light-dark(#1c2226, #e5e8ea);
+  color: light-dark(#ffffff, #14171a);
+  font-size: 0.8125rem;
+  pointer-events: none;
+}
+.sim-numbers { margin-top: 0.5rem; }
+.sim-numbers summary { cursor: pointer; }
+.sim-numbers td { font-variant-numeric: tabular-nums; }
+.sim-note { opacity: 0.8; }

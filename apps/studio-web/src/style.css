@@ -330,3 +330,17 @@ dialog .notes input { flex: none; margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+.simulation { padding: 0; overflow: hidden; }
+.simulation .hyp-simulation { margin: 0; border: 0; }
+.simulation > .error { margin: 0; padding: 0.75rem; }
+.templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.5rem; padding: 0.75rem; }
+.templates p { grid-column: 1 / -1; margin: 0; }
+.templates button { display: grid; justify-content: start; align-content: start; gap: 0; justify-items: start; height: auto; padding: 0.6rem 0.75rem; text-align: left; white-space: normal; }
+.scene { padding: 0.6rem 0.75rem; border-top: 1px solid var(--line); background: var(--side); font-size: 0.875rem; }
+.scene summary { cursor: pointer; }
+.scene p { margin: 0.5rem 0; }
+.scene label { display: block; flex: 1 1 5rem; min-width: 0; white-space: nowrap; margin-top: 0.5rem; color: var(--muted); font-size: 0.8125rem; }
+.scene input { display: block; width: 100%; color: var(--text); }
+.scene input[aria-invalid="true"] { border-color: var(--error); outline: 1px solid var(--error); }
+.scene fieldset { margin: 0.75rem 0 0; padding: 0.25rem 0.75rem 0.5rem; border: 1px solid var(--line); border-radius: 8px; }
+.scene .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }

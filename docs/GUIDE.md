@@ -32,6 +32,18 @@ there while you type. The course in these pictures is an example, and GitHub is 
 
 The **⋯** beside a page or chapter renames, moves or deletes it.
 
+### Simulations
+
+Choose **Insert → Simulation** and pick one of the starting points, such as a curve, gradient descent or a thrown ball.
+Readers move the sliders and see the result at once, in the preview and on your website.
+
+![Adding a simulation and changing it](guide/demo-simulation.gif)
+
+- **Change this simulation**, below it, opens its formulas, sliders and texts. If a formula has a mistake, the field turns
+  red and says what is wrong.
+- Write formulas as `2*x^2`, not `2x²`. `f'(x)` is the slope of your function.
+- Readers without JavaScript, and pages made with "Save as web page", show the picture with your values, but no sliders.
+
 ## Make a website
 
 ![Choosing themes and browsing the website](guide/demo-website.gif)

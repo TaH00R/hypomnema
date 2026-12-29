@@ -259,6 +259,22 @@ All are blocks of version 1; none changes an earlier one.
 - **The author chooses the notes.** READMEs are offered but not ticked. All lessons start private, and nothing is sent to
   GitHub until the author saves.
 
+### D23. Simulations in lessons (2026-12-29)
+- **A `simulation` block holds a scene:** sliders, an optional function `f(x)`, curves, and steps that build on each
+  other. It is the form authors edit. The graph of D10 stays a prototype for the later composer (Phase 3).
+- **Formulas are data.** Our own parser reads them; nothing in a lesson is ever run as a program. `f(…)` and its exact
+  slope `f'(…)` can be used in them.
+- **Every run is bounded:** 12 items per list, 1,000 steps, 241 points per curve and 5 million operations. Values
+  beyond 1e100 count as growing without limit; the steps before are shown.
+- **Pages contain a finished picture,** its numbers and a sentence, drawn with the author's values. That is what readers
+  see without JavaScript, and in "Save as web page", which stays free of scripts.
+- **On the website a player makes the picture live.** It is one file from the website itself, with the same Rust code as
+  WebAssembly inside (about 155 KB to download). Only pages with a simulation load it, and only their security policy
+  allows a script: `script-src 'self' 'wasm-unsafe-eval'`. All other pages still allow none.
+- **In the studio's previews the studio makes it live,** so the website preview's frame still runs no scripts.
+- **Wrong formulas are not page errors.** The block shows what is wrong and where, and the page can still be saved.
+- **Templates belong to the studio,** not to the engine or the format. A lesson keeps its own copy.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

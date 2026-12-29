@@ -22,7 +22,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-      - run: cargo build -p hypomnema-schema -p hypomnema-wasm --target wasm32-unknown-unknown --locked
+      - run: cargo build -p hypomnema-schema -p hypomnema-wasm -p hypomnema-player --target wasm32-unknown-unknown --locked
       - name: Generated TypeScript types are up to date
         run: git diff --exit-code -- packages/core/src/generated
 

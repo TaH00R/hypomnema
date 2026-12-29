@@ -7,7 +7,7 @@ use hypomnema_schema::{
     BlockEdit, Layout, SchemaError, join_page, parse_page, split_page, to_canonical_json,
     validate_page,
 };
-use hypomnema_simulation::{Graph, Limits, Simulation};
+use hypomnema_simulation::{Graph, Limits, Simulation, run_scene};
 use wasm_bindgen::prelude::*;
 
 /// Parses a page and returns its canonical source text, with defaults filled in.
@@ -73,6 +73,12 @@ pub fn import_notes_js(files: &str, notes: &str) -> Result<String, JsError> {
     let files: Files = serde_json::from_str(files)?;
     let notes: Notes = serde_json::from_str(notes)?;
     Ok(serde_json::to_string(&import_notes(&files, &notes)?)?)
+}
+
+/// Runs a simulation in a lesson. See `run_scene`.
+#[wasm_bindgen(js_name = runScene)]
+pub fn run_scene_js(scene: &str, settings: &str) -> String {
+    run_scene(scene, settings)
 }
 
 /// Takes a JSON array of paths; returns `Suggestion` JSON.

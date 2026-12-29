@@ -489,6 +489,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hypomnema-player"
+version = "0.0.0"
+dependencies = [
+ "hypomnema-simulation",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "hypomnema-schema"
 version = "0.0.0"
 dependencies = [

@@ -90,7 +90,7 @@ preferred technology fails its check, change it now.
       comes back byte for byte from GitHub, a backup and the website, and private pages' pictures are not published.
 - [x] **P1.13 Import a repository** (D22). Its notes become lessons with folders as chapters. *Check:* originals stay and
       unsupported parts are reported.
-- [ ] **P1.14 Simulations in lessons** (moved up from Phase 3). Add one from a few templates, edit its formulas, and
+- [x] **P1.14 Simulations in lessons** (moved up from Phase 3; D23). Add one from a few templates, edit its formulas, and
       let readers move sliders, in the preview and on the website. *Check:* it is always bounded, runs no code from the
       lesson, works by keyboard, and shows its results without JavaScript too.
 - [ ] **P1.15 Videos.** Links to video sites, loaded only after a click. No hosting (scope §10).

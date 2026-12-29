@@ -7,10 +7,12 @@
 mod compile;
 mod graph;
 mod run;
+mod scene;
 
 pub use compile::GraphError;
 pub use graph::{Graph, Node, NodeKind, State};
 pub use run::{Limits, Output, RunError, Stopped, Value};
+pub use scene::{Changing, Control, Drawing, Formula, Point, Scene, SceneError, Steps, run_scene};
 
 /// A checked graph, ready to run.
 #[derive(Debug, Clone)]

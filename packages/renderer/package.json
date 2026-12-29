@@ -8,7 +8,8 @@
     "./document": "./src/document.tsx",
     "./site": "./src/site.tsx",
     "./site.css": "./src/site.css",
-    "./page.css": "./src/page.css"
+    "./page.css": "./src/page.css",
+    "./simulation": "./src/simulation.ts"
   },
   "scripts": {
     "build": "vite build --ssr src/document.tsx && vite build --ssr src/site.tsx --emptyOutDir false",

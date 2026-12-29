@@ -7,19 +7,22 @@ import { PageView, renderText } from "./PageView";
 // Everything comes from the plan, which has no private pages. Do not look for pages in
 // `files` in any other way.
 
-/** Holds the style sheets and pictures. The plan keeps this address free. */
+/** Holds the style sheets, pictures and player. The plan keeps this address free. */
 const ASSETS = "site-files";
 
-/** No scripts at all; everything comes from the website itself. */
+/** No scripts, except our player on pages with simulations. Everything comes from the website itself. */
 const POLICY =
   "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; " +
   "img-src 'self' data:; base-uri 'none'; form-action 'none'";
+const PLAYER_POLICY = `${POLICY}; script-src 'self' 'wasm-unsafe-eval'`;
 
 export interface Styles {
   /** Trusted CSS for all pages, with the theme's fonts inside. */
   theme: string;
   /** Trusted CSS for pages with formulas. */
   math: string;
+  /** Trusted script for pages with simulations. */
+  player: string;
 }
 
 interface Options {
@@ -62,11 +65,14 @@ export function renderSite(
   for (const entry of listPages(plan)) {
     const html = renderSitePage(plan, files, entry.url, { indexFiles, onImage });
     if (usesMath(html)) site[`${ASSETS}/math.css`] = styles.math;
+    if (hasSimulation(html)) site[`${ASSETS}/player.js`] = styles.player;
     site[entry.url ? `${entry.url}/index.html` : "index.html"] = html;
   }
   return site;
 }
 
+/** Text on a page cannot look like this, because its quotes are escaped. */
+const hasSimulation = (html: string) => html.includes(' data-simulation="');
 const usesMath = (html: string) => html.includes('class="katex');
 
 /** Builds the page at `url`, which must be in the plan. */
@@ -232,6 +238,8 @@ export function renderSitePage(
   );
   const content = renderToStaticMarkup(body);
   const css = inline && inline.theme + (usesMath(content) ? inline.math : "");
+  // The studio brings the preview to life itself.
+  const isLive = !inline && hasSimulation(content);
   const description = entry.description ?? (isStart ? plan.description : "");
   return (
     "<!doctype html>\n" +
@@ -239,7 +247,7 @@ export function renderSitePage(
       <html lang="en" data-theme={plan.theme} data-color={isStart ? plan.color : entry.color}>
         <head>
           <meta charSet="utf-8" />
-          <meta httpEquiv="Content-Security-Policy" content={POLICY} />
+          <meta httpEquiv="Content-Security-Policy" content={isLive ? PLAYER_POLICY : POLICY} />
           <meta name="viewport" content="width=device-width" />
           <meta name="referrer" content="strict-origin-when-cross-origin" />
           {description && <meta name="description" content={description} />}
@@ -252,6 +260,7 @@ export function renderSitePage(
           ) : (
             <style dangerouslySetInnerHTML={{ __html: css }} />
           )}
+          {isLive && <script defer src={`${up}${ASSETS}/player.js`} />}
         </head>
         <body dangerouslySetInnerHTML={{ __html: content }} />
       </html>,

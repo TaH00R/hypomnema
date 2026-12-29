@@ -20,7 +20,7 @@ published pages.
 | 7 | A saved web page | It tracks readers or loads code | No scripts; policy blocks all network | `render.spec.ts`: no requests |
 | 8 | SVG, images and embeds | Script inside SVG, tracking images | Planned: sanitize SVG, show it as an image, no remote images by default | Phase 2 asset tests |
 | 9 | Running code examples | Reads pages or tokens, contacts servers, freezes the tab | D11: opaque origin, no network, worker, time and output limits; runs only on request | `sandbox.spec.ts` |
-| 10 | Running simulations | Endless or huge work | No general code; fixed step counts and a budget (D10) | `graph.rs`: runaway; `simulation.test.ts` |
+| 10 | Running simulations | Endless or huge work | No general code; fixed step counts and a budget (D10, D23) | `graph.rs`: runaway; `scene.rs`: work_is_bounded; `simulations.spec.ts`; `simulation.test.ts` |
 | 11 | Two tabs or devices | Newer work is overwritten | Revision check on every save; commits name the head they are based on; per-file merge | `studio.spec.ts`, `workspaces.spec.ts`: stale tab; `broker.rs`: stale commit; `github.spec.ts` |
 | 12 | Publishing | A private page goes public | Private by default, unknown visibility counts as private, publishing is a separate step that lists files | `page.rs`: visibility; Phase 4 export tests |
 | 13 | Studio to GitHub broker | Another site acts as the user (CSRF), replayed logins, open redirects | Strict cookies, exact origin check, `state` that works once and only in the browser that started it, PKCE, fixed return address | `broker.rs`: other sites; sign-in links |
