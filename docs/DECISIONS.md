@@ -96,7 +96,7 @@ Settles Q4. `apps/studio-native` wraps the same web studio build for desktop and
 version 3 is still an alpha). It defines no native commands and grants no capabilities yet, so page content has
 nothing to call. It is a separate Cargo workspace so the core crates build without system web view libraries.
 - Linux, Windows and macOS: CI starts the real app, writes a page, restarts it and reads the page back.
-- Android: checked by hand on a phone. `gen/android` is generated and not committed until we need to change it.
+- Android: checked on a phone (Xiaomi 2107113SI, Android 14, 2026-12-29), including a force-stop. Not in CI. `gen/android` is generated and not committed until we need to change it.
 - iOS: **not covered.** It needs an Apple developer account and a real device. Nothing may claim iOS support before that.
 - The app ID `io.github.tah00r.hypomnema` is provisional. Changing it after a release would orphan saved work.
 

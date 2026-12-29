@@ -53,7 +53,7 @@ Owners use the §11 split: **A** core/platform, **B** editor/reader. Swap as nee
 - [x] **P0.7 Execution sandbox proof** (B). Run JS and Pyodide in a sandboxed opaque-origin frame plus
       worker. *Check:* snippet cannot read studio storage or reach the network, and an infinite loop is
       killed by terminating the worker, all served from a plain static host.
-- [ ] **P0.8 Native shells** (A). Tauri app hosting the studio on Linux, then Android; Windows/macOS via CI.
+- [x] **P0.8 Native shells** (A). Tauri app hosting the studio on Linux, then Android; Windows/macOS via CI.
       *Check:* the P0.5 page opens and saves on Linux and one Android device. Decide how macOS and iOS
       will be built and tested, or record them as not covered.
 - [x] **P0.9 Threat model** (both). `docs/THREAT_MODEL.md` covering imports, rendering, execution, auth and
