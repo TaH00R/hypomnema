@@ -81,8 +81,8 @@ interface Plot {
   yLabel: string;
 }
 
-/** The range of values, without the far ends of curves such as `1/x`. */
-function rangeOf(values: number[], isTrimmed: boolean): [number, number] {
+/** The range of values, without the far ends of curves such as `1/x`, but with all of `dots`. */
+function rangeOf(values: number[], isTrimmed: boolean, dots: number[] = []): [number, number] {
   if (values.length === 0) return [0, 1];
   const sorted = values.toSorted((a, b) => a - b);
   let [low, high] = [sorted[0]!, sorted.at(-1)!];
@@ -95,6 +95,8 @@ function rangeOf(values: number[], isTrimmed: boolean): [number, number] {
       high = Math.min(high, p95 + usual);
     }
   }
+  low = Math.min(low, ...dots);
+  high = Math.max(high, ...dots);
   if (low === high) return [low - 1, high + 1];
   const space = (high - low) * 0.05;
   return Number.isFinite(space) ? [low - space, high + space] : [low, high];
@@ -122,11 +124,13 @@ function plotsOf(scene: Simulation, drawing: Drawing, shown: number): Plot[] {
     }));
     const values = drawing.curves.flat().filter((value) => value !== null);
     const hasCurves = curves.length > 0;
+    // Steps that run away sideways must not flatten the curves.
+    const beside = drawing.path.filter(([x]) => x >= scene.from! && x <= scene.to!).map(([, y]) => y);
     plots.push({
       lines,
       path,
       x: hasCurves ? [scene.from!, scene.to!] : rangeOf(drawing.path.map(([x]) => x), false),
-      y: rangeOf(hasCurves ? values : drawing.path.map(([, y]) => y), hasCurves),
+      y: hasCurves ? rangeOf(values, true, beside) : rangeOf(drawing.path.map(([, y]) => y), false),
       xLabel: scene.steps?.point && !hasCurves ? scene.steps.point.x : "x",
       yLabel: scene.steps?.point && !hasCurves ? scene.steps.point.y : "",
     });

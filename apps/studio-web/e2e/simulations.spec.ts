@@ -113,6 +113,19 @@ const hostile = {
   to: 1,
 };
 
+test("dots away from the curves are not cut off", async ({ page }) => {
+  const scene = {
+    controls: [{ name: "b", label: "B", value: 3, min: 0, max: 5 }],
+    curves: [{ label: "Line", formula: "b" }],
+    from: -1,
+    to: 11,
+    steps: { count: 10, values: [{ name: "i", start: "0", next: "i + 1" }], point: { x: "i", y: "2*i" } },
+  };
+  await page.goto("/");
+  await open(page, doc([{ id: "s", type: "simulation", version: 1, data: scene }]));
+  await expect(block(page).locator(".sim-plot circle.dot:not(.sim-legend *)")).toHaveCount(11);
+});
+
 test("text in a simulation is never treated as HTML", async ({ page }) => {
   const dialogs: string[] = [];
   page.on("dialog", (dialog) => (dialogs.push(dialog.message()), dialog.dismiss()));

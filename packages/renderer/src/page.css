@@ -59,6 +59,8 @@ body { margin: 0; }
 .hyp-image[data-size="medium"] img { max-width: min(100%, 28rem); }
 .hyp-image figcaption { margin-top: 0.5rem; font-size: 0.9em; opacity: 0.8; }
 
+/* Wide tables scroll, so words need not be broken. */
+.hyp-page .hyp-table { overflow-wrap: normal; }
 .hyp-table { margin: 1.25rem 0; overflow-x: auto; }
 .hyp-table table { border-collapse: collapse; }
 .hyp-table :is(th, td) {
