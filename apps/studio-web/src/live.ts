@@ -20,6 +20,8 @@ const Kind = { ask: 0, update: 1, people: 2, askFile: 3, file: 4, noFile: 5 } as
 /** Dark enough for white letters. */
 const COLORS = ["#b42318", "#1d4ed8", "#047857", "#7c3aed", "#b45309", "#0f766e", "#be185d", "#4338ca"];
 const MAX_FILE = 28 * 1024 * 1024;
+/** The service ends connections it has not heard from for two minutes. */
+const PING = 20_000;
 const FILE_NAME = /^[\w-][\w.-]*\.(png|jpe?g|gif|webp|svg|mp4|webm)$/i;
 
 export interface Person {
@@ -216,8 +218,17 @@ export class Live {
     this.#socket = socket;
     socket.binaryType = "arraybuffer";
     let isGreeted = false;
+    let isAnswered = true;
+    const pings = setInterval(() => {
+      if (socket.readyState !== WebSocket.OPEN) return;
+      // A connection can break without either side being told.
+      if (!isAnswered) return socket.close();
+      isAnswered = false;
+      socket.send("ping");
+    }, PING);
     socket.onmessage = ({ data }: MessageEvent<string | ArrayBuffer>) => {
-      if (this.#ended) return;
+      isAnswered = true;
+      if (this.#ended || data === "pong") return;
       try {
         if (typeof data !== "string") return this.#receive(new Uint8Array(data));
         isGreeted = true;
@@ -228,6 +239,7 @@ export class Live {
       }
     };
     socket.onclose = () => {
+      clearInterval(pings);
       this.#socket = undefined;
       if (this.#ended) return;
       if (!this.#next?.isTaken) this.#next = undefined;

@@ -1,15 +1,15 @@
 import { toBase64 } from "./bytes";
 import { nameFor, type NewImage } from "./images";
 
-/** As Base64 it just fits into one request to GitHub. */
-const MAX_BYTES = 20 * 1024 * 1024;
+/** What the GitHub service can pass on in the memory it has (D28). */
+const MAX_BYTES = 10 * 1024 * 1024;
 
 /** Gets a video file ready to be stored, without the place where it was filmed. */
 export async function prepareVideo(file: File): Promise<NewImage> {
   const kind = { "video/mp4": "mp4", "video/webm": "webm" }[file.type];
   if (!kind) throw new Error(`${file.name} is not an MP4 or WebM video. Other kinds do not play in every browser.`);
   if (file.size > MAX_BYTES) {
-    throw new Error(`${file.name} is larger than 20 MB. Put it on YouTube or Vimeo and add its link instead.`);
+    throw new Error(`${file.name} is larger than 10 MB. Put it on YouTube or Vimeo and add its link instead.`);
   }
   const { width, height } = await readSize(file);
   const bytes = new Uint8Array(await file.arrayBuffer());

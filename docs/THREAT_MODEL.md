@@ -1,7 +1,7 @@
 # Threat model
 
 Who we defend against: someone who writes a page, project or course that another person opens; someone who tricks
-a user into pasting or importing content; and a website that tries to use the studio or the GitHub broker.
+a user into pasting or importing content; and a website that tries to use the studio or the GitHub service.
 We do not defend against malware on the user's device, malicious browser extensions, or authors attacking themselves.
 
 What must be protected: an author's unpublished pages, their GitHub access, a reader's notes, and the integrity of
@@ -21,14 +21,14 @@ published pages.
 | 8 | SVG, images and embeds | Script inside SVG, tracking images | Planned: sanitize SVG, show it as an image, no remote images by default | Phase 2 asset tests |
 | 9 | Running code examples | Reads pages or tokens, contacts servers, freezes the tab | D11: opaque origin, no network, worker, time and output limits; runs only on request | `sandbox.spec.ts` |
 | 10 | Running simulations | Endless or huge work | No general code; fixed step counts and a budget (D10, D23) | `graph.rs`: runaway; `scene.rs`: work_is_bounded; `simulations.spec.ts`; `simulation.test.ts` |
-| 11 | Two tabs or devices | Newer work is overwritten | Revision check on every save; commits name the head they are based on; per-file merge | `studio.spec.ts`, `workspaces.spec.ts`: stale tab; `broker.rs`: stale commit; `github.spec.ts` |
+| 11 | Two tabs or devices | Newer work is overwritten | Revision check on every save; commits name the head they are based on; per-file merge | `studio.spec.ts`, `workspaces.spec.ts`: stale tab; `service.test.ts`: stale commit; `github.spec.ts` |
 | 12 | Publishing | A private page goes public | Private by default, unknown visibility counts as private, publishing is a separate step that lists files | `page.rs`: visibility; Phase 4 export tests |
-| 13 | Studio to GitHub broker | Another site acts as the user (CSRF), replayed logins, open redirects | Strict cookies, exact origin check, `state` that works once and only in the browser that started it, PKCE, fixed return address | `broker.rs`: other sites; sign-in links |
-| 14 | Broker to GitHub | Broker reaches repositories or hosts it should not | Fixed hosts, no redirects followed, user tokens limited by GitHub to what both person and app can reach, checked names and paths, size limits | `broker.rs`: unsafe requests |
-| 14a | Studio to public website | A private page or someone else's website is published or replaced | Rust plan without private pages, review of every page, one fixed branch, marker file, no forced updates | `site.rs`: nothing private; `site.spec.ts`: downloaded website; `publish.spec.ts`; `broker.rs`: a website from elsewhere |
-| 14b | Editing together | Strangers read or change a page, or fill the service's memory | Off by default; exact origin check; write access asked from GitHub at every connection; limits on people, message size and waiting bytes; nothing is stored or logged | `broker.rs`: people on a page; `live.rs`; `live.spec.ts`: without the switch |
+| 13 | Studio to GitHub service | Another site acts as the user (CSRF), replayed logins, open redirects | Strict cookies, exact origin check, `state` that works once and only in the browser that started it, PKCE, fixed return address | `service.test.ts`: other sites; sign-in links |
+| 14 | Service to GitHub | Service reaches repositories or hosts it should not | Fixed hosts, no redirects followed, user tokens limited by GitHub to what both person and app can reach, checked names and paths, size limits | `service.test.ts`: unsafe requests |
+| 14a | Studio to public website | A private page or someone else's website is published or replaced | Rust plan without private pages, review of every page, one fixed branch, marker file, no forced updates | `site.rs`: nothing private; `site.spec.ts`: downloaded website; `publish.spec.ts`; `service.test.ts`: a website from elsewhere |
+| 14b | Editing together | Strangers read or change a page, or fill the service's memory | Off by default; exact origin check; write access asked from GitHub at every connection; limits on people and message size; nothing is stored or logged | `service.test.ts`: people on a page; `live.spec.ts`: without the switch |
 | 14c | Files from a co-author | A name or picture that attacks the studio, or a request for files that are not shared | Only files used in the page are given out; fixed name pattern; SVG with programs refused | `live.spec.ts`: no other files |
-| 15 | Broker secrets and logs | App key or page content leaks | Secret only from the environment, tokens only in memory, logs hold route patterns and status codes | `broker.rs`: without showing secrets |
+| 15 | Service secrets and logs | App key or page content leaks | Secret only from the environment; tokens stored encrypted with a key made from the browser's cookie, and deleted on expiry (D28); Cloudflare's logs off; our logs hold route patterns and status codes | `service.test.ts`: without showing secrets |
 | 16 | Content from a shared repository | A co-author's commit attacks the studio | Treated exactly like an opened file (1 to 5); folders checked in Rust; Git IDs verified | `github.spec.ts`: broken project. Phase 5 import tests |
 | 17 | Page content to native commands | Content calls file or process commands in the desktop or mobile app | Planned: few narrow commands, validated paths, no access from the sandbox frame or remote pages | P0.8 command tests |
 | 18 | Our own builds | A bad dependency or CI action | Lockfiles, actions pinned by commit, read-only CI token. Planned: dependency audit | CI; Phase 7 audit |

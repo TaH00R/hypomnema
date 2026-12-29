@@ -16,7 +16,7 @@ const received = ({ path, content, base64 = false }: any) => {
   return [path, content] as const;
 };
 
-/** Stands in for `services/github-auth` and GitHub, with one branch in one repository. */
+/** Stands in for `services/github` and GitHub, with one branch in one repository. */
 export class FakeBroker {
   signedIn = true;
   isPrivate = true;
@@ -74,7 +74,10 @@ export class FakeBroker {
     this.rooms.set(key, room);
     socket.send(JSON.stringify({ login, lineage: room.lineage, others: room.people.size }));
     room.people.add(socket);
-    socket.onMessage((message) => room.people.forEach((person) => person !== socket && person.send(message)));
+    socket.onMessage((message) => {
+      if (message === "ping") return socket.send("pong");
+      room.people.forEach((person) => person !== socket && person.send(message));
+    });
     socket.onClose(() => {
       room.people.delete(socket);
       if (room.people.size === 0 && this.rooms.get(key) === room) this.rooms.delete(key);
@@ -96,6 +99,7 @@ export class FakeBroker {
       if (!reply) return route.abort();
       const [status, json] = reply;
       if (status === 204) return route.fulfill({ status, headers });
+      if (Buffer.isBuffer(json)) return route.fulfill({ status, headers, body: json });
       return route.fulfill({ status, headers, json });
     });
   }
@@ -141,7 +145,7 @@ export class FakeBroker {
         const all = this.commits.flatMap(({ files }) => Object.entries(files));
         const [path, text] = all.find((file) => idOf(...file) === id)!;
         this.blobsRead += 1;
-        return [200, { content: bytesOf(path, text).toString("base64") }];
+        return [200, bytesOf(path, text)];
       }
       case `${base}/site`: {
         const head = this.sites.length ? this.sites.length.toString(16).padStart(40, "f") : null;

@@ -300,7 +300,7 @@ export function VideoView({ node, editor, updateAttributes }: NodeViewProps) {
               }}
             />
           </label>
-          <p className="hint">MP4 or WebM, up to 20 MB. Longer videos work best as a link.</p>
+          <p className="hint">MP4 or WebM, up to 10 MB. Longer videos work best as a link.</p>
         </div>
       ) : (
         <>

@@ -11,3 +11,5 @@ dist-e2e/
 /packages/core/src/wasm/
 test-results/
 /packages/player/src/wasm/
+.wrangler/
+.dev.vars*

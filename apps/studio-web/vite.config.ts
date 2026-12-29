@@ -3,8 +3,8 @@ import { defineConfig, type Plugin } from "vite";
 import { PLAYERS } from "../../packages/renderer/src/video.ts";
 
 /**
- * The GitHub broker (D13). The development server uses a local one; a build has GitHub
- * features only if BROKER_URL is set.
+ * The GitHub service (D13). The development server uses a local one; a build has GitHub
+ * features only if BROKER_URL is set, to "." if the service has the same address (D28).
  */
 const brokerUrl = (command: string) =>
   process.env["BROKER_URL"] ?? (command === "serve" ? "http://localhost:8787" : "");
@@ -20,7 +20,7 @@ const policy = (broker: string) => [
   "media-src 'self' data: blob:",
   `frame-src 'self' ${PLAYERS}`,
   // `data:` covers small fonts that the build inlines; "Save as web page" reads them.
-  `connect-src 'self' data: ${broker} ${broker.replace(/^http/, "ws")}`.trim(),
+  `connect-src 'self' data: ${broker === "." ? "" : `${broker} ${broker.replace(/^http/, "ws")}`}`.trim(),
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ");

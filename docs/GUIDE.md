@@ -25,7 +25,7 @@ there while you type. The course in these pictures is an example, and GitHub is 
    **Edit as code**.
 4. To add a picture, choose **Picture** in the same menu, paste it, or drop it onto the page. Then describe it for
    people who cannot see it. Photos lose hidden details such as the place where they were taken.
-5. To add a video, choose **Video** and paste a YouTube or Vimeo link, or choose an MP4 or WebM file of up to 20 MB.
+5. To add a video, choose **Video** and paste a YouTube or Vimeo link, or choose an MP4 or WebM file of up to 10 MB.
    Readers' browsers contact YouTube or Vimeo only after a click.
 6. To link to a website or another lesson, select some text and press **Ctrl+K**.
 7. **Preview** shows the page as readers will see it.

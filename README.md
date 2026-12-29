@@ -67,14 +67,32 @@ pnpm tauri android init --skip-targets-install
 pnpm tauri android build --debug --apk --target aarch64
 ```
 
-### GitHub broker
+### GitHub service
 
-Holds the GitHub App's secret so the browser never does (D13). Put `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`
-in `services/github-auth/.env`, which Git ignores, then run it from that folder with `cargo run`. The app needs
-the callback URL `http://localhost:8787/callback` and *Contents: read and write*. Add *Pages: read and write* to let the studio turn websites on by itself (D18). Other settings are in
-`src/config.rs`. Its tests use a fake GitHub and need no credentials.
+Holds the GitHub App's secret so the browser never does (D13), and connects people who edit together (D27). Put
+`GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` in `services/github/.env`, which Git ignores. The app needs the callback
+URL `http://localhost:8787/callback` and *Contents: read and write*. Add *Pages: read and write* to let the studio turn
+websites on by itself (D18).
 
-`pnpm dev` uses this local broker. A build shows GitHub features only if `BROKER_URL` is set.
+```sh
+pnpm --filter @hypomnema/github dev     # for `pnpm dev`
+pnpm --filter @hypomnema/github test    # uses a fake GitHub and needs no credentials
+```
+
+### Put it online
+
+The studio and the service run together on Cloudflare's free plan (D28). From `services/github`, after `pnpm build:wasm`:
+
+```sh
+pnpm exec wrangler login
+pnpm run deploy                       # builds the studio, puts both online and prints the address
+pnpm exec wrangler secret bulk .env   # gives the service the app's ID and secret
+```
+
+Then add `https://<address>/callback` to the callback URLs of the GitHub App. Everyone who should save or edit together
+needs write access to the repository on GitHub. `pnpm run deploy` again updates it.
+
+A build elsewhere shows GitHub features only if `BROKER_URL` is the address of such a service.
 
 ## Layout
 
@@ -89,7 +107,7 @@ crates/wasm/       browser bindings for the core
 packages/core/     typed TypeScript access to the bindings
 packages/sandbox/  runs JavaScript and Python examples in isolation
 packages/renderer/ turns a page into HTML, for preview and published pages
-services/github-auth/ signs people in to GitHub and makes commits
+services/github/   signs people in to GitHub, makes commits, connects people who edit together
 tests/parity/      native output that the browser must reproduce exactly
 tests/fixtures/    sample source files shared by all implementations
 docs/              decisions and design notes

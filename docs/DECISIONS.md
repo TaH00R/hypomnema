@@ -103,7 +103,7 @@ nothing to call. It is a separate Cargo workspace so the core crates build witho
 - The app ID `io.github.tah00r.hypomnema` is provisional. Changing it after a release would orphan saved work.
 
 ### D13. GitHub App with a small broker (2026-12-29)
-Settles Q5. `services/github-auth` signs people in with a GitHub App and makes commits for them. A static site
+Settles Q5. `services/github` (first `services/github-auth`, see D28) signs people in with a GitHub App and makes commits for them. A static site
 cannot do this alone: GitHub requires the client secret to exchange a sign-in code. Checked against GitHub's docs
 and against GitHub itself on 2026-12-29.
 
@@ -119,7 +119,7 @@ and against GitHub itself on 2026-12-29.
   `http://localhost` callback addresses work, although the docs do not say so.
 - **The browser holds only a random session cookie:** `HttpOnly`, `SameSite=Strict`, and `__Host-` with HTTPS.
   Changes are accepted only from the studio's exact origin.
-- **Tokens live only in memory** and last 8 hours. Refresh tokens are not kept yet, so people then sign in again.
+- **Tokens** last 8 hours. They lived only in memory at first; D28 stores them encrypted. Refresh tokens are not kept yet, so people then sign in again.
 - **No overwriting:** GitHub checks the expected head and moves the branch in one step. The docs do not describe
   the error for a moved branch, so the broker compares the head itself and answers 409 with the current one.
 - **A closed page may miss the result of a commit that succeeded.** The broker always finishes and logs it. The
@@ -295,7 +295,7 @@ All are blocks of version 1; none changes an earlier one.
 - **YouTube and Vimeo play inside the page, other links stay links.** The frame waits, folded away, in a `<details>`
   element. Browsers load a lazy frame only when it is unfolded, so this needs no script and readers are not tracked by
   opening the page. Only pages with such a video allow these two sites, and nothing else, in a frame.
-- **Attached files are MP4 or WebM up to 20 MB,** kept beside pictures. One then still fits into a request to GitHub.
+- **Attached files are MP4 or WebM up to 10 MB,** kept beside pictures. The GitHub service can pass on no more (D28).
   The place that phones write into videos is replaced by zeros.
 - **Large files go to GitHub one by one, before the website that names them.** The website still changes in one step.
 - **"Save as web page" and the website preview show links,** because players need scripts and an address on the web.
@@ -314,8 +314,27 @@ The scope (§7.3) left this out of the first version. The author asked for it, s
   remove blocks that it does not know from everyone's page.
 - **Shared are** the title, the text, and the pictures and videos in it. Address, visibility and chapters go through GitHub.
 - In a formula, simulation or other box with fields, the last change to a field counts. Only text is merged by letter.
-- Behind a proxy, the service needs WebSocket connections and messages up to 30 MB. It is one process: people on the same
-  page must reach the same one.
+- Browsers send `ping` every 20 seconds, so that both sides notice a connection that broke without a word.
+
+### D28. One free address on Cloudflare (2026-12-29)
+The author needs hosting that costs nothing and does not go to sleep. Free servers sleep or no longer exist, so the
+service is now a Cloudflare Worker, `services/github`, in TypeScript. It replaces the Rust program, because two versions of the
+same checks would drift apart. Limits were checked against Cloudflare's docs on 2026-12-29.
+- **The studio has the same address.** The session cookie is `SameSite=Strict`, and `workers.dev` addresses count as
+  separate sites. It also means that there is only one thing to put online.
+- **Calls to GitHub are made in a Durable Object,** one for each sign-in. A plain request on the free plan gets 10 ms of
+  computing, too little for a large picture; a Durable Object gets 30 seconds.
+- **Tokens are stored, encrypted with a key that only the browser's cookie can make.** A Worker has no lasting memory. The
+  object's name is a hash of the same cookie, so the storage alone opens nothing. An alarm deletes it on expiry,
+  and signing out deletes it at once.
+- **Each page edited together is an object** that sleeps between messages while the connections stay open. Asleep it
+  costs nothing. What it must remember is attached to the connections.
+- **Limits:** 20 MB for each request, because an object has 128 MB of memory and holds a few copies. So videos may have 10 MB,
+  and pictures of a website beyond 30 are sent ahead of it, because one call may make 50 requests.
+- **Pictures are sent to the browser as they arrive,** not as Base64 in JSON. They are marked as downloads without rights.
+- **Cloudflare's own logs are off,** because they would hold addresses with sign-in codes.
+- **When a daily limit is reached** GitHub features and editing together stop until the next day. Writing goes on, because
+  the studio keeps everything in the browser.
 
 ## Open
 

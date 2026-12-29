@@ -1,0 +1,20 @@
+{
+  "name": "hypomnema",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // One address for the studio and this service, so that browsers send our cookie (D28).
+  "assets": {
+    "directory": "dist",
+    "run_worker_first": ["/login", "/callback", "/logout", "/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "SESSIONS", "class_name": "Session" },
+      { "name": "ROOMS", "class_name": "Room" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Session", "Room"] }],
+  // Cloudflare's own logs would hold whole addresses, with sign-in codes in them.
+  "observability": { "enabled": false },
+  "send_metrics": false
+}

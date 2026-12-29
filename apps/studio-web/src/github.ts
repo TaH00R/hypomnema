@@ -1,10 +1,11 @@
 import { CONFIG_FILE, isBinary, loadProject, type Change, type Files, type Folders } from "@hypomnema/core";
 
-import { toBytes } from "./bytes";
+import { toBase64, toBytes } from "./bytes";
 
-// The browser never sees a GitHub token; the broker in `services/github-auth` holds it (D13).
+// The browser never sees a GitHub token; `services/github` holds it (D13).
 
-export const brokerUrl = __BROKER_URL__;
+/** Address of the GitHub service, or "" if this build has none. */
+export const brokerUrl = __BROKER_URL__ === "." ? location.origin : __BROKER_URL__;
 
 export interface Repository {
   owner: string;
@@ -37,7 +38,7 @@ export class GitHubError extends Error {
   }
 }
 
-async function call<T>(path: string, body?: unknown): Promise<T> {
+async function request(path: string, body?: unknown): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(brokerUrl + path, {
@@ -51,17 +52,20 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   } catch {
     throw new GitHubError("offline", "the GitHub connection service cannot be reached");
   }
-  if (response.status === 204) return undefined as T;
   if (response.status === 413) {
     throw new GitHubError("tooLarge", "these changes are too large to save at once");
   }
-  const reply = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-  if (response.ok) return reply as T;
-  const { code, message } = reply;
+  if (response.ok) return response;
+  const { code, message } = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   throw new GitHubError(
     typeof code === "string" ? code : "unknown",
     typeof message === "string" ? message : `the connection service answered ${response.status}`,
   );
+}
+
+async function call<T>(path: string, body?: unknown): Promise<T> {
+  const response = await request(path, body);
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
 }
 
 const at = ({ owner, name }: Omit<Place, "branch">) =>
@@ -153,7 +157,8 @@ export async function readEntries(place: Place, entries: Entry[], known: Files =
   const readPictures = async () => {
     for (let entry = pictures.pop(); entry; entry = pictures.pop()) {
       const { path, id } = entry;
-      const { content } = await call<{ content: string }>(`${at(place)}/blob?id=${id}`);
+      const response = await request(`${at(place)}/blob?id=${id}`);
+      const content = toBase64(new Uint8Array(await response.arrayBuffer()));
       if ((await gitId(path, content)) === id) files[path] = content;
     }
   };
@@ -202,6 +207,8 @@ const toFile = (path: string, content: string) => ({
 
 const MAX_COMMIT = 10 * 1024 * 1024;
 const MAX_COMMIT_FILES = 400;
+/** The service sends each of these to GitHub by itself, and may only make 50 requests at a time. */
+const MAX_SITE_BINARIES = 30;
 
 /** Splits changes that are too large for one commit. Pictures come before the pages with them. */
 export function toCommits(changes: Change[]): Change[][] {
@@ -244,16 +251,20 @@ export async function publishSite(place: Repo, site: Site, website: Files) {
   const files = [];
   const kept = [];
   let size = 0;
+  let binaries = 0;
   for (const [path, content] of Object.entries(website)) {
     const id = isBinary(path) && (await gitId(path, content));
     if (id && old.get(path) === id) kept.push({ path, id });
-    else if (id && size + content.length > MAX_COMMIT) {
+    else if (id && (size + content.length > MAX_COMMIT || binaries === MAX_SITE_BINARIES)) {
       // Too much for one request. Readers see nothing of it before the website itself is sent.
       const sent = await call<{ id: string }>(`${at(place)}/blob`, { content });
       kept.push({ path, id: sent.id });
     } else {
       files.push(toFile(path, content));
-      if (id) size += content.length;
+      if (id) {
+        size += content.length;
+        binaries += 1;
+      }
     }
   }
   const body = { expectedHead: site.head, files, kept };
