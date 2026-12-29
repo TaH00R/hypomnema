@@ -6,6 +6,7 @@ there while you type. The course in these pictures is an example, and GitHub is 
 - [Write a lesson](#write-a-lesson)
 - [Make a website](#make-a-website)
 - [Save to GitHub and publish](#save-to-github-and-publish)
+- [Write with others](#write-with-others)
 - [Turn a repository of notes into lessons](#turn-a-repository-of-notes-into-lessons)
 - [Go back to an earlier version](#go-back-to-an-earlier-version)
 - [Keep a backup](#keep-a-backup)
@@ -105,6 +106,21 @@ To continue on another computer, open the workspace menu there and choose **Open
 
 > In a **public** repository anyone can read everything you save, including pages that are not on the website. GitHub's
 > free plan offers websites only for public repositories.
+
+## Write with others
+
+People who can change the same repository on GitHub can write on one page at the same time.
+
+1. Everyone opens the repository with **Open from GitHub**, and then the same page.
+2. Everyone presses **Edit together** above the page. You see who is there and where they are writing.
+3. Your browser keeps saving the page as before. Any one of you presses **Save to GitHub** when it is ready.
+
+If your text was different when you joined, you see the text of the others. Yours is kept under **Earlier versions**, and
+**Use mine for everyone** brings it back. If the connection is lost, keep writing: the changes come together later.
+A new page has to be saved to GitHub once before others can open it.
+
+> This needs the GitHub service at an address that everyone can reach. One that runs on your own computer only connects
+> windows on that computer.
 
 ## Turn a repository of notes into lessons
 

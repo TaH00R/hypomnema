@@ -8,6 +8,7 @@ mod config;
 mod error;
 mod github;
 mod input;
+mod live;
 mod session;
 mod site;
 
@@ -15,7 +16,10 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, MatchedPath, Path, Query, Request, State},
+    extract::{
+        DefaultBodyLimit, MatchedPath, Path, Query, Request, State,
+        ws::{WebSocketUpgrade, rejection::WebSocketUpgradeRejection},
+    },
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     middleware::{self, Next},
     response::{AppendHeaders, IntoResponse, Redirect, Response},
@@ -29,7 +33,8 @@ use crate::{
     config::Config,
     error::Error,
     github::{GitHub, Head, Repository, Tree},
-    input::{Blob, Blobs, Commit, Website, check_branch, check_oid, check_repository},
+    input::{Blob, Blobs, Commit, Website, check_branch, check_id, check_oid, check_repository},
+    live::{MAX_MESSAGE, Rooms, sit},
     session::Sessions,
     site::Site,
 };
@@ -41,6 +46,7 @@ struct App {
     config: Config,
     github: GitHub,
     sessions: Sessions,
+    rooms: Rooms,
 }
 
 type Shared = State<Arc<App>>;
@@ -70,6 +76,7 @@ async fn main() {
         config,
         github: GitHub::new(),
         sessions: Sessions::default(),
+        rooms: Rooms::default(),
     });
     let router = Router::new()
         .route("/login", get(login))
@@ -88,6 +95,7 @@ async fn main() {
             "/api/repositories/{owner}/{name}/site",
             get(site).post(publish),
         )
+        .route("/api/repositories/{owner}/{name}/live", get(live))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .route_layer(middleware::from_fn_with_state(app.clone(), guard))
         .layer(cors)
@@ -105,8 +113,7 @@ async fn main() {
 /// only, never addresses, bodies or headers.
 async fn guard(State(app): Shared, route: MatchedPath, request: Request, next: Next) -> Response {
     let method = request.method().clone();
-    let origin = request.headers().get(header::ORIGIN);
-    let ours = origin.is_some_and(|o| o.as_bytes() == app.config.studio_origin().as_bytes());
+    let ours = app.is_studio(request.headers());
     // A separate task, because the server drops a request's own task when its page closes.
     // A commit already sent to GitHub must still be followed through and logged.
     let work = tokio::spawn(async move {
@@ -330,7 +337,56 @@ async fn publish(
     Ok(Json(published.await?))
 }
 
+#[derive(Deserialize)]
+struct Seat {
+    branch: String,
+    page: String,
+    lineage: String,
+}
+
+/// Joins the people who edit a page, if this person may change the repository.
+async fn live(
+    State(app): Shared,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+    Query(seat): Query<Seat>,
+    upgrade: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
+) -> Result<Response, Error> {
+    // Browsers let any site open a connection, and send our cookie along.
+    if !app.is_studio(&headers) {
+        return Err(Error::forbidden(
+            "this request did not come from the studio",
+        ));
+    }
+    let token = app.token(&headers)?;
+    check_repository(&owner, &name)?;
+    check_branch(&seat.branch)?;
+    check_id(&seat.page)?;
+    check_id(&seat.lineage)?;
+    let writer = app.github.writer(&app.config, &token, &owner, &name);
+    let login = writer.await?;
+    // GitHub ignores case in these two. A space can be in neither part.
+    let room = format!("{owner}/{name}").to_ascii_lowercase();
+    let room = format!("{room} {} {}", seat.branch, seat.page);
+    // Browsers do not tell a page why a connection failed, so the studio also asks without one.
+    let Ok(upgrade) = upgrade else {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    };
+    let upgrade = upgrade.max_message_size(MAX_MESSAGE);
+    let upgrade = upgrade.max_frame_size(MAX_MESSAGE);
+    Ok(upgrade.on_upgrade(async move |socket| {
+        if let Some(seat) = app.rooms.enter(&room, &login, seat.lineage) {
+            sit(&app.rooms, &room, &login, seat, socket).await;
+        }
+    }))
+}
+
 impl App {
+    fn is_studio(&self, headers: &HeaderMap) -> bool {
+        let origin = headers.get(header::ORIGIN);
+        origin.is_some_and(|o| o.as_bytes() == self.config.studio_origin().as_bytes())
+    }
+
     fn token(&self, headers: &HeaderMap) -> Result<String, Error> {
         self.read_cookie(headers, "session")
             .and_then(|id| self.sessions.token(&id))

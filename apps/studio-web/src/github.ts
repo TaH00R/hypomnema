@@ -75,6 +75,17 @@ export const readHead = (place: Place) =>
     `${at(place)}/head?branch=${encodeURIComponent(place.branch)}`,
   );
 
+const livePath = (place: Place, room: string, lineage: string) =>
+  `${at(place)}/live?${new URLSearchParams({ branch: place.branch, page: room, lineage })}`;
+
+/** Where people who edit a page together meet. */
+export const liveUrl = (place: Place, room: string, lineage: string) =>
+  brokerUrl.replace(/^http/, "ws") + livePath(place, room, lineage);
+
+/** Fails with the reason if this person may not edit together. */
+export const checkLive = (place: Place, room: string, lineage: string) =>
+  call<void>(livePath(place, room, lineage));
+
 export interface Entry {
   path: string;
   id: string;

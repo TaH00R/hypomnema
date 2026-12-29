@@ -3,8 +3,8 @@ import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/re
 import { Check, FileVideo, Pencil } from "lucide-react";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { errorText } from "./autosave";
-import { ImagePlaceContext, loadImage } from "./images";
-import { addImage } from "./store";
+import { isOwnChange } from "./changes";
+import { addFile, fetchImage, ImagePlaceContext } from "./images";
 import { prepareVideo } from "./videos";
 import { MathInput, useMathMode, type MathInputHandle } from "./MathInput";
 
@@ -24,7 +24,7 @@ export function EquationView({ node, editor, getPos, updateAttributes, deleteNod
     display: boolean;
   };
   // No source means it was just inserted, not loaded with the page.
-  const isNew = !latex && !node.attrs["source"];
+  const isNew = !latex && !node.attrs["source"] && isOwnChange(editor);
   const [open, setOpen] = useState(isNew && editor.isEditable);
   const math = useMathMode();
   const block = useRef<HTMLDivElement>(null);
@@ -172,7 +172,7 @@ export function ImageView({ node, editor, updateAttributes }: NodeViewProps) {
   useEffect(() => {
     let current = true;
     const show = (src: string | undefined) => current && setSrc(src ?? null);
-    loadImage(place, file!).then(show, () => show(undefined));
+    fetchImage(place, file!).then(show, () => show(undefined));
     return () => void (current = false);
   }, [place, file]);
   return (
@@ -225,13 +225,13 @@ export function VideoView({ node, editor, updateAttributes }: NodeViewProps) {
   const isEmpty = !file && !url;
 
   useEffect(() => {
-    if (isEmpty && !node.attrs["source"]) input.current?.focus();
+    if (isEmpty && !node.attrs["source"] && isOwnChange(editor)) input.current?.focus();
   }, []);
   useEffect(() => {
     setSrc(undefined);
     if (!file) return;
     let current = true;
-    void loadImage(place, file).then((src) => current && setSrc(src));
+    void fetchImage(place, file).then((src) => current && setSrc(src));
     return () => void (current = false);
   }, [place, file]);
   // Undo in the page changes it from outside.
@@ -249,7 +249,7 @@ export function VideoView({ node, editor, updateAttributes }: NodeViewProps) {
     setBusy(true);
     try {
       const { name, source, width, height } = await prepareVideo(chosen);
-      const file = await addImage(place.workspace, place.folder, name, source);
+      const file = await addFile(place, name, source);
       updateAttributes({ file, url: "", width, height });
     } catch (error) {
       setFailure(`Video not added: ${errorText(error)}`);

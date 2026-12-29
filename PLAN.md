@@ -96,6 +96,9 @@ preferred technology fails its check, change it now.
 - [x] **P1.15 Videos** (D26). Links to YouTube and Vimeo, loaded only after a click, and attached MP4 or WebM files up
       to 20 MB. *Check:* the website asks nothing of a video site before the click and needs no script for it; an attached
       video holds no place; two large ones can be published at once.
+- [x] **P1.16 Editing together** (D27). People who can change the repository write on one page and see each other's
+      cursors. *Check:* two browsers write at once, also in one sentence and while offline, and end with the same file;
+      undo takes back only one's own words; unknown blocks stay as they are; others are refused; runs against the real service.
 - [x] **P1.5 Backup.** Export and import a whole project as a file. *Check:* export → import gives equal content.
 - [ ] **P1.6 Revisions and recovery.** Checkpoints, restore, storage-full handling, migrations. *Check:* kill the app
       mid-edit and recover; a full disk gives a clear message and loses nothing; a v0 fixture migrates.

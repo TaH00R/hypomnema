@@ -456,7 +456,7 @@ const allNotes = ({ notes, readmes }: Suggestion) => [...notes, ...readmes].sort
 
 /** What to return to after signing in, because GitHub sends people to the start page. */
 const RETURN_TO = "hypomnema-return-to";
-type GitHubDialogKind = "saveToGitHub" | "openFromGitHub" | "publish";
+type GitHubDialogKind = "saveToGitHub" | "openFromGitHub" | "publish" | "page";
 
 const rememberPlace = (dialog: GitHubDialogKind) =>
   sessionStorage.setItem(RETURN_TO, JSON.stringify({ address: location.hash, dialog }));

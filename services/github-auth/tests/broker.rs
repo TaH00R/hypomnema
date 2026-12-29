@@ -15,9 +15,14 @@ use axum::{
     routing::{any, delete, get, post},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use futures_util::{SinkExt, StreamExt};
 use reqwest::{Client, Response, Url, redirect};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use tokio_tungstenite::{
+    connect_async_with_config,
+    tungstenite::{Message, client::IntoClientRequest, protocol::WebSocketConfig},
+};
 
 const SECRET: &str = "app-secret-value";
 const TOKEN: &str = "ghu_token_value";
@@ -44,6 +49,8 @@ struct Fake {
     pages_refused: bool,
     /// Someone else publishes just before the branch is moved.
     site_race: bool,
+    /// This person may only read the repository.
+    read_only: bool,
 }
 type Shared = State<Arc<Mutex<Fake>>>;
 
@@ -146,6 +153,11 @@ async fn fake_github() -> (String, Arc<Mutex<Fake>>) {
             other => panic!("unexpected request {other:?}"),
         }
     }
+    async fn details(State(fake): Shared, headers: HeaderMap) -> Json<Value> {
+        assert_eq!(headers["authorization"], format!("Bearer {TOKEN}"));
+        Json(json!({"permissions": {"push": !fake.lock().unwrap().read_only}}))
+    }
+    let person = json!({"login": "ada"});
     let installations = json!({"installations": [{"id": 7}]});
     let repositories = json!({"repositories": [{
         "name": "notes", "private": true, "default_branch": "main", "owner": {"login": "ada"}
@@ -168,6 +180,8 @@ async fn fake_github() -> (String, Arc<Mutex<Fake>>) {
             &format!("/repos/ada/notes/git/trees/{START}"),
             get(|| async { Json(tree) }),
         )
+        .route("/user", get(|| async { Json(person) }))
+        .route("/repos/ada/notes", get(details))
         .route("/repos/ada/notes/{*path}", any(repository))
         .route("/applications/client-id/token", delete(revoke))
         .with_state(fake.clone());
@@ -785,4 +799,79 @@ fn it_will_not_start_without_credentials() {
         .unwrap();
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("GITHUB_CLIENT_ID is not set"));
+}
+
+const LIVE: &str = "/api/repositories/ada/notes/live?branch=main&page=p_1&lineage=";
+
+#[tokio::test]
+async fn people_on_a_page_get_each_others_messages() {
+    let mut broker = Broker::start().await;
+    broker.sign_in().await;
+    let join = async |lineage: &str, origin: &str| {
+        let url = format!("{}{LIVE}{lineage}", broker.url.replace("http", "ws"));
+        let mut request = url.into_client_request().unwrap();
+        let headers = request.headers_mut();
+        headers.insert("Origin", origin.parse().unwrap());
+        headers.insert("Cookie", broker.cookie_header().parse().unwrap());
+        let config = WebSocketConfig::default().max_frame_size(None);
+        let connected = connect_async_with_config(request, Some(config), false).await;
+        connected.map(|(socket, _)| socket)
+    };
+    let hello = |text: Message| serde_json::from_str::<Value>(text.to_text().unwrap()).unwrap();
+
+    assert!(join("one", "https://evil.example").await.is_err());
+    let mut first = join("one", STUDIO).await.unwrap();
+    let mut second = join("two", STUDIO).await.unwrap();
+    let greeting = hello(first.next().await.unwrap().unwrap());
+    assert_eq!(
+        greeting,
+        json!({"login": "ada", "lineage": "one", "others": 0})
+    );
+    let greeting = hello(second.next().await.unwrap().unwrap());
+    assert_eq!(
+        greeting,
+        json!({"login": "ada", "lineage": "one", "others": 1})
+    );
+
+    // Large enough for a video.
+    let words = Message::binary(vec![7; 28 * 1024 * 1024]);
+    first.send(words.clone()).await.unwrap();
+    assert_eq!(second.next().await.unwrap().unwrap(), words);
+    let answer = Message::binary(vec![1, 2, 3]);
+    second.send(answer.clone()).await.unwrap();
+    assert_eq!(first.next().await.unwrap().unwrap(), answer);
+
+    // When everyone has left, the next person's document counts.
+    drop((first, second));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let mut third = join("three", STUDIO).await.unwrap();
+    let greeting = hello(third.next().await.unwrap().unwrap());
+    assert_eq!(greeting["lineage"], "three");
+
+    broker.github.lock().unwrap().read_only = true;
+    assert!(join("one", STUDIO).await.is_err());
+}
+
+#[tokio::test]
+async fn it_says_why_someone_cannot_edit_together() {
+    let mut broker = Broker::start().await;
+    let live = format!("{LIVE}one");
+    let ask = async |broker: &Broker, path: &str| {
+        let request = broker.client.get(format!("{}{path}", broker.url));
+        let request = request.header("Cookie", broker.cookie_header());
+        let response = request.header("Origin", STUDIO).send().await.unwrap();
+        let status = response.status().as_u16();
+        (status, response.text().await.unwrap())
+    };
+    assert_eq!(ask(&broker, &live).await.0, 401);
+    broker.sign_in().await;
+    assert_eq!(ask(&broker, &live).await.0, 204);
+    assert_eq!(ask(&broker, &format!("{LIVE}a%20b")).await.0, 400);
+    broker.github.lock().unwrap().read_only = true;
+    let (status, text) = ask(&broker, &live).await;
+    assert_eq!(status, 403);
+    assert!(text.contains("only people who can change this repository"));
+    // The log names no page.
+    let printed = broker.stop();
+    assert!(printed.contains("/live 403") && !printed.contains("p_1"));
 }

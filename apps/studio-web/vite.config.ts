@@ -1,6 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
-import { PLAYERS } from "../../packages/renderer/src/video";
+import { PLAYERS } from "../../packages/renderer/src/video.ts";
 
 /**
  * The GitHub broker (D13). The development server uses a local one; a build has GitHub
@@ -20,7 +20,7 @@ const policy = (broker: string) => [
   "media-src 'self' data: blob:",
   `frame-src 'self' ${PLAYERS}`,
   // `data:` covers small fonts that the build inlines; "Save as web page" reads them.
-  `connect-src 'self' data: ${broker}`.trim(),
+  `connect-src 'self' data: ${broker} ${broker.replace(/^http/, "ws")}`.trim(),
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ");

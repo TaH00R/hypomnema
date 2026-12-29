@@ -154,6 +154,16 @@ impl Website {
     }
 }
 
+/// The ID of a page, or of a document that is edited together.
+pub fn check_id(id: &str) -> Result<(), Error> {
+    let known = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
+    if (1..=100).contains(&id.len()) && id.chars().all(known) {
+        Ok(())
+    } else {
+        Err(Error::invalid("that is not an ID"))
+    }
+}
+
 /// A full Git object ID.
 pub fn check_oid(id: &str) -> Result<(), Error> {
     if id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit()) {

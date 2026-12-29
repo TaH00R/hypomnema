@@ -2,6 +2,7 @@ import { renderEquation } from "@hypomnema/renderer";
 import { NodeSelection } from "@tiptap/pm/state";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { isOwnChange } from "./changes";
 import { MathInput, useMathMode, type MathInputHandle } from "./MathInput";
 
 /** A formula inside a sentence. Selecting it shows its LaTeX; Enter moves into it. */
@@ -20,7 +21,7 @@ export function InlineMathView(props: NodeViewProps) {
   const open = selected && editor.isEditable && editor.state.selection instanceof NodeSelection;
 
   useEffect(() => {
-    if (latex) return;
+    if (latex || !isOwnChange(editor)) return;
     // Just inserted. Select it, so that its field is shown, and start typing.
     const position = getPos();
     if (position === undefined) return;

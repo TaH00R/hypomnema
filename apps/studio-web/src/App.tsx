@@ -3,6 +3,7 @@ import {
   loadProject,
   parsePage,
   toCanonicalJson,
+  validatePage,
   type Edit,
   type Item,
   type Project,
@@ -31,9 +32,10 @@ import { errorText } from "./autosave";
 import { pack, unpackBackup } from "./backup";
 import { ItemDialog, NewItemDialog, WorkspaceDialog } from "./dialogs";
 import { download } from "./download";
-import { brokerUrl } from "./github";
+import { brokerUrl, type Place } from "./github";
 import { GitHubDialog, takeReturnAddress } from "./GitHubDialog";
 import { DeletedDialog, PageHistoryDialog } from "./HistoryDialogs";
+import { isTogether, Live, setTogether } from "./live";
 import { Menu } from "./Menu";
 import { PageEditor, type OpenPage } from "./PageEditor";
 import {
@@ -84,7 +86,11 @@ export function App() {
   const [navOpen, setNavOpen] = useState(false);
   const flush = useRef<() => Promise<boolean>>(async () => true);
   const openings = useRef(0);
+  /** Only while the open page is edited together. */
+  const live = useRef<Live>(undefined);
   const backupInput = useRef<HTMLInputElement>(null);
+  /** The folder for pictures. */
+  const assets = useRef("");
   /** The workspace on screen, for work that finishes after a switch. */
   const shown = useRef("");
   const currentPath =
@@ -106,6 +112,11 @@ export function App() {
     }
   };
 
+  const endLive = () => {
+    live.current?.end();
+    live.current = undefined;
+  };
+
   const mayLeave = async () =>
     (await flush.current()) || confirm("Your latest changes could not be saved. Discard them?");
 
@@ -124,6 +135,7 @@ export function App() {
     try {
       const project = loadProject(files);
       setProject(project);
+      assets.current = project.layout.assets;
       return project;
     } catch (error) {
       setProject(undefined);
@@ -132,24 +144,70 @@ export function App() {
     }
   };
 
-  const close = () => {
+  /** `keepLive`: the same page will be shown again. */
+  const close = (keepLive = false) => {
+    if (!keepLive) endLive();
     flush.current = async () => true;
     setCurrent(undefined);
   };
 
   const showPage = async (workspace: string, path: string) => {
     const file = await getFile(workspace, path);
-    close();
+    const link = brokerUrl && isTogether(workspace) ? await getLink(workspace) : undefined;
+    close(true);
     setNavOpen(false);
     history.replaceState(null, "", `#${[workspace, path].map(encodeURIComponent).join("/")}`);
-    if (!file) return;
+    if (!file) return endLive();
     try {
       const { id, title } = parsePage(file.source);
+      const { page: joined, workspace: place } = live.current?.options ?? {};
+      if (!link || joined !== id || place !== workspace) endLive();
+      if (live.current && file.source !== live.current.savedSource) {
+        // An earlier version, or changes from GitHub. They are for everyone.
+        live.current.set(file.source);
+        live.current.savedSource = file.source;
+      }
+      const isKnown = !validatePage(file.source).some(({ kind }) => kind.code === "unsupportedPageVersion");
+      if (link && isKnown) live.current ??= startLive(workspace, path, id, file.source, link);
       setCurrent({ kind: "page", page: { ...file, id, title }, opening: ++openings.current });
     } catch (error) {
+      endLive();
       setCurrent({ kind: "damaged", path, source: file.source, reason: errorText(error) });
     }
   };
+
+  const startLive = (workspace: string, path: string, page: string, source: string, link: Place) => {
+    const session: Live = new Live({
+      workspace,
+      folder: assets.current,
+      page,
+      source,
+      link,
+      onReplaced: async (take) => {
+        if (!(await flush.current())) throw new Error("your text could not be saved");
+        const file = await getFile(workspace, path);
+        if (live.current !== session) return;
+        if (!file) throw new Error("the page is no longer here");
+        take();
+        session.mine = session.savedSource = file.source;
+        const { title } = parsePage(file.source);
+        setCurrent({ kind: "page", page: { ...file, id: page, title }, opening: ++openings.current });
+      },
+    });
+    return session;
+  };
+
+  const toggleTogether = () =>
+    leaveTo(async () => {
+      if (!currentPath) return;
+      if (!(await getLink(workspace))) {
+        setError("People edit together through GitHub. Save this workspace there first, then press Edit together again.");
+        return openDialog({ kind: "saveToGitHub" });
+      }
+      endLive();
+      setTogether(workspace, !isTogether(workspace));
+      await showPage(workspace, currentPath);
+    });
 
   const showWorkspace = async (id: string) => {
     close();
@@ -171,7 +229,7 @@ export function App() {
       await showWorkspace(workspace);
       if (known && path) await showPage(workspace, path);
       if (returning?.dialog === "publish") setCurrent({ kind: "site", publishing: true });
-      else if (returning) openDialog({ kind: returning.dialog });
+      else if (returning && returning.dialog !== "page") openDialog({ kind: returning.dialog });
     });
   }, []);
 
@@ -567,6 +625,8 @@ export function App() {
             lead={lead}
             pages={pages}
             assets={project?.layout.assets ?? ""}
+            live={live.current}
+            onTogether={brokerUrl ? toggleTogether : undefined}
             onSaved={(renamed) => {
               if (renamed || remote) {
                 void refresh(workspace).catch((error) => setError(errorText(error)));

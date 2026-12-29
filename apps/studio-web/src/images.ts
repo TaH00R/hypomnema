@@ -2,19 +2,35 @@ import { type Page } from "@hypomnema/core";
 import { imageData, imageFiles, type FindImage } from "@hypomnema/renderer";
 import { createContext } from "react";
 import { toBase64 } from "./bytes";
-import { getFile } from "./store";
+import { newId } from "./ids";
+import { addImage, getFile } from "./store";
 
 /** Where the pictures of the open workspace are. */
 export interface ImagePlace {
   workspace: string;
   /** The assets folder. */
   folder: string;
+  /** While others edit too: gets a file that only they have. */
+  fetchFile?: ((file: string) => Promise<string | undefined>) | undefined;
 }
 export const ImagePlaceContext = createContext<ImagePlace>({ workspace: "", folder: "" });
 
 export async function loadImage({ workspace, folder }: ImagePlace, file: string) {
   const stored = await getFile(workspace, `${folder}/${file}`);
   return stored && imageData(stored.path, stored.source);
+}
+
+/** Like `loadImage`, but waits for a file that has to come from others. */
+export async function fetchImage(place: ImagePlace, file: string) {
+  const source = (await loadImage(place, file)) ?? (await place.fetchFile?.(file));
+  return source && loadImage(place, file);
+}
+
+/** Returns the name it was stored under. */
+export function addFile({ workspace, folder, fetchFile }: ImagePlace, name: string, source: string) {
+  // Someone else may have another picture of this name, which only shows when both are saved.
+  const free = fetchFile ? name.replace(/\.\w+$/, `-${newId("n").slice(-6)}$&`) : name;
+  return addImage(workspace, folder, free, source);
 }
 
 /** Reads all pictures of a page, so that it can be shown at once. */

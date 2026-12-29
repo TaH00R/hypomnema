@@ -144,6 +144,26 @@ impl GitHub {
         Ok(found)
     }
 
+    /// The name of the person, if they may change the repository.
+    pub async fn writer(
+        &self,
+        config: &Config,
+        token: &str,
+        owner: &str,
+        name: &str,
+    ) -> Result<String, Error> {
+        let base = &config.github_api_url;
+        let get = |url: String| send(self.client.get(url).bearer_auth(token));
+        let repository = get(format!("{base}/repos/{owner}/{name}")).await?;
+        if repository["permissions"]["push"] != true {
+            let message = "only people who can change this repository can edit together";
+            return Err(Error::forbidden(message));
+        }
+        let person = get(format!("{base}/user")).await?;
+        let login = person["login"].as_str().map(str::to_owned);
+        login.ok_or_else(|| Error::github("GitHub sent an unexpected reply"))
+    }
+
     /// The commit a branch points to.
     pub async fn head(
         &self,

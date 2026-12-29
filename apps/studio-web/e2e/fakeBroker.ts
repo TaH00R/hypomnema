@@ -1,4 +1,4 @@
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, WebSocketRoute } from "@playwright/test";
 import { createHash } from "node:crypto";
 
 type Files = Record<string, string>;
@@ -39,6 +39,12 @@ export class FakeBroker {
   /** `unknown`: the app may not change the setting. */
   pages: { state: string; url?: string } = { state: "off" };
 
+  /** People on the same page, by its room. */
+  rooms = new Map<string, { lineage: string; people: Set<WebSocketRoute> }>();
+  mayWrite = true;
+  /** The live connection cannot be reached. */
+  liveIsDown = false;
+
   constructor(files: Files) {
     this.commits = [{ message: "start", files }];
   }
@@ -53,7 +59,30 @@ export class FakeBroker {
     this.commits.push({ message, files: { ...this.files, ...files } });
   }
 
-  async serve(context: BrowserContext) {
+  /** Ends all live connections, as if the network failed. */
+  async dropLive() {
+    this.liveIsDown = true;
+    for (const { people } of [...this.rooms.values()]) for (const person of [...people]) await person.close();
+    this.rooms.clear();
+  }
+
+  private live(socket: WebSocketRoute, login: string) {
+    const query = new URL(socket.url()).searchParams;
+    if (!this.signedIn || !this.mayWrite || this.liveIsDown) return void socket.close();
+    const key = `${query.get("branch")} ${query.get("page")}`;
+    const room = this.rooms.get(key) ?? { lineage: query.get("lineage")!, people: new Set() };
+    this.rooms.set(key, room);
+    socket.send(JSON.stringify({ login, lineage: room.lineage, others: room.people.size }));
+    room.people.add(socket);
+    socket.onMessage((message) => room.people.forEach((person) => person !== socket && person.send(message)));
+    socket.onClose(() => {
+      room.people.delete(socket);
+      if (room.people.size === 0 && this.rooms.get(key) === room) this.rooms.delete(key);
+    });
+  }
+
+  async serve(context: BrowserContext, login = "ada") {
+    await context.routeWebSocket(/^ws:\/\/broker\.test\//, (socket) => this.live(socket, login));
     await context.route("http://broker.test/**", async (route) => {
       const request = route.request();
       const headers = {
@@ -84,6 +113,12 @@ export class FakeBroker {
       case `${base}/head`:
         if (url.searchParams.get("branch") !== "main") return [404, { code: "notFound", message: "no such branch" }];
         return [200, { head: this.head, private: this.isPrivate }];
+      case `${base}/live`:
+        if (this.liveIsDown) return undefined;
+        if (!this.mayWrite) {
+          return [403, { code: "forbidden", message: "only people who can change this repository can edit together" }];
+        }
+        return [204, null];
       case `${base}/tree`: {
         const { files } = this.commits[parseInt(url.searchParams.get("commit")!, 16) - 1]!;
         const list = Object.entries(files).map(([path, text]) => ({ path, id: idOf(path, text), size: bytesOf(path, text).length }));

@@ -14,11 +14,15 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import CodeBlock from "@tiptap/extension-code-block";
 import { isValidLink, type Callout as CalloutKind } from "@hypomnema/renderer";
 import { readSimulation } from "@hypomnema/renderer/simulation";
+import Collaboration from "@tiptap/extension-collaboration";
+import CollaborationCaret from "@tiptap/extension-collaboration-caret";
 import StarterKit from "@tiptap/starter-kit";
 import { blockToNode, isBlockSource } from "./blocks";
 import { CalloutView, CodeView, EquationView, ImageView, OpaqueView, VideoView } from "./BlockViews";
 import { InlineMathView } from "./InlineMathView";
+import { ownChange } from "./changes";
 import { newId } from "./ids";
+import type { Live } from "./live";
 import { SimulationView } from "./SimulationView";
 
 /** All nodes that can be at the top level. */
@@ -43,6 +47,7 @@ const BLOCKS = [
 /** Gives every top-level block an ID and its original source, and keeps IDs unique. */
 const BlockIdentity = Extension.create({
   name: "blockIdentity",
+  addOptions: () => ({ isShared: false }),
   addGlobalAttributes() {
     const sourceFor = (type: string) => ({
       types: [type],
@@ -68,12 +73,16 @@ const BlockIdentity = Extension.create({
     return BLOCKS.map(sourceFor);
   },
   addProseMirrorPlugins() {
+    const { isShared } = this.options;
     return [
+      ownChange(),
       new Plugin({
         appendTransaction(transactions, _old, state) {
           if (!transactions.some((tr) => tr.docChanged)) return null;
           const seen = new Set<string>();
-          const tr = state.tr.setMeta("addToHistory", false);
+          const { tr } = state;
+          // The history of shared text sees both as one change, and would forget the whole of it.
+          if (!isShared) tr.setMeta("addToHistory", false);
           state.doc.forEach((node, position) => {
             let id = node.attrs["blockId"] as string | null;
             if (!id || seen.has(id)) {
@@ -359,7 +368,8 @@ const Simulation = Node.create({
 /** Joined cells are not in our format; pasted ones are taken apart. */
 const noSpans = { colspan: { default: 1, parseHTML: () => 1 }, rowspan: { default: 1, parseHTML: () => 1 } };
 
-export const extensions = [
+/** `live`: people who edit together share its text and see each other. */
+export const extensions = (live?: Live) => [
   StarterKit.configure({
     heading: { levels: [2, 3, 4, 5, 6] },
     // Replaced below.
@@ -369,7 +379,15 @@ export const extensions = [
     link: false,
     trailingNode: false,
     underline: false,
+    // Shared text has its own, which leaves the changes of others alone.
+    ...(live && { undoRedo: false }),
   }),
+  ...(live
+    ? [
+        Collaboration.configure({ fragment: live.fragment }),
+        CollaborationCaret.configure({ provider: live, user: live.user }),
+      ]
+    : []),
   ListItem.extend({ content: ITEM }),
   // Text typed right after a link is not part of it.
   Link.extend({ inclusive: false }).configure({
@@ -396,7 +414,7 @@ export const extensions = [
   CodeBlock.extend({ addNodeView: () => ReactNodeViewRenderer(CodeView) }),
   Quote,
   Callout,
-  BlockIdentity,
+  BlockIdentity.configure({ isShared: live !== undefined }),
   BlockClipboard,
   Equation,
   Image,

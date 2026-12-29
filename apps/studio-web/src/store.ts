@@ -334,6 +334,12 @@ export const addImage = (workspace: string, folder: string, name: string, source
     return free;
   });
 
+/** Stores a picture or video of a page that is edited together, unless it is here already. */
+export const putFile = (workspace: string, path: string, source: string) =>
+  write(async (tx) => {
+    if (!(await tx.objectStore("files").getKey([workspace, path]))) await store(tx, workspace, [{ path, source }]);
+  });
+
 /** Adds a lesson made from a Markdown file on this device. */
 export const addNote = (workspace: string, name: string, text: string): Promise<Import> =>
   write(async (tx) => {

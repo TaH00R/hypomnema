@@ -4,6 +4,7 @@ import type { JSONContent } from "@tiptap/core";
 import { CALLOUTS, isValidLink } from "@hypomnema/renderer";
 import { readSimulation } from "@hypomnema/renderer/simulation";
 import type { Node } from "@tiptap/pm/model";
+import { newId } from "./ids";
 
 // The only place that knows both our format and Tiptap's (D8).
 
@@ -270,6 +271,12 @@ const FIELDS: Record<string, string[]> = {
   callout: ["kind", "title"],
   code: ["code", "language"],
 };
+
+/** The editor's content. A page without blocks gets a paragraph, to have somewhere to type. */
+export const pageContent = (blocks: string[], emptyId = newId("b")): JSONContent => ({
+  type: "doc",
+  content: blocks.length ? blocks.map(blockToNode) : [{ type: "paragraph", attrs: { blockId: emptyId } }],
+});
 
 export function docToEdits(doc: Node): BlockEdit[] {
   return doc.children.map((node) => {

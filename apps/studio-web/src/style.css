@@ -424,6 +424,7 @@ dialog .notes input { flex: none; margin: 0; }
   .bar { padding-inline: 0.5rem; }
   /* Too narrow to be readable beside the save status. */
   .bar:has([role="status"]) .place { visibility: hidden; }
+  .bar .word { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
   .toolbar { flex-wrap: nowrap; padding-inline: 0.5rem; overflow-x: auto; }
   .toolbar > * { flex: none; }
   .editor { padding-top: 1.5rem; }
@@ -459,3 +460,10 @@ dialog .notes input { flex: none; margin: 0; }
 .scene input[aria-invalid="true"] { border-color: var(--error); outline: 1px solid var(--error); }
 .scene fieldset { margin: 0.75rem 0 0; padding: 0.25rem 0.75rem 0.5rem; border: 1px solid var(--line); border-radius: 8px; }
 .scene .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
+
+.people { display: flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+.person { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; color: #fff; font-size: 0.8rem; font-weight: 600; }
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); }
+.notice p { margin: 0; flex: 1 1 18rem; }
+.collaboration-carets__caret { position: relative; margin-inline: -1px; border-inline: 1px solid; word-break: normal; pointer-events: none; }
+.collaboration-carets__label { position: absolute; bottom: 100%; left: -1px; padding: 0 0.3rem; border-radius: 4px 4px 4px 0; color: #fff; font: 600 0.7rem/1.5 system-ui, sans-serif; white-space: nowrap; user-select: none; }

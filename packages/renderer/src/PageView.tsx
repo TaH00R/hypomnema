@@ -192,7 +192,7 @@ export function Video({ id, data, src, canPlay }: VideoProps) {
             allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
-            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+            sandbox="allow-scripts allow-same-origin allow-popups"
           />
         </details>
       ) : isValidLink(url) ? (

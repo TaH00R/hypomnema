@@ -300,6 +300,23 @@ All are blocks of version 1; none changes an earlier one.
 - **Large files go to GitHub one by one, before the website that names them.** The website still changes in one step.
 - **"Save as web page" and the website preview show links,** because players need scripts and an address on the web.
 
+### D27. Editing together (2026-12-29)
+The scope (§7.3) left this out of the first version. The author asked for it, so it is in, without a database.
+- **Who:** people who can change the workspace's repository on GitHub. The GitHub service asks GitHub each time someone
+  connects, and at least once an hour. It is off until **Edit together** is pressed, and then on for that workspace.
+- **How:** Yjs merges the text in each browser, and the service only passes messages on, without reading or keeping them.
+  Every browser goes on saving the whole page as before, so losing the service loses nothing. GitHub stays the copy
+  that counts, and nothing is saved there or published by itself.
+- **Documents that were made separately are never merged,** because that would double every paragraph. The first person
+  on a page names the document. Someone who comes with a different text gets the shared one, keeps their own under
+  Earlier versions, and can use it for everyone with one press.
+- **Only studios that know the same blocks meet.** The name of the room depends on them. Otherwise an older studio would
+  remove blocks that it does not know from everyone's page.
+- **Shared are** the title, the text, and the pictures and videos in it. Address, visibility and chapters go through GitHub.
+- In a formula, simulation or other box with fields, the last change to a field counts. Only text is merged by letter.
+- Behind a proxy, the service needs WebSocket connections and messages up to 30 MB. It is one process: people on the same
+  page must reach the same one.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

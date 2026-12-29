@@ -26,6 +26,8 @@ published pages.
 | 13 | Studio to GitHub broker | Another site acts as the user (CSRF), replayed logins, open redirects | Strict cookies, exact origin check, `state` that works once and only in the browser that started it, PKCE, fixed return address | `broker.rs`: other sites; sign-in links |
 | 14 | Broker to GitHub | Broker reaches repositories or hosts it should not | Fixed hosts, no redirects followed, user tokens limited by GitHub to what both person and app can reach, checked names and paths, size limits | `broker.rs`: unsafe requests |
 | 14a | Studio to public website | A private page or someone else's website is published or replaced | Rust plan without private pages, review of every page, one fixed branch, marker file, no forced updates | `site.rs`: nothing private; `site.spec.ts`: downloaded website; `publish.spec.ts`; `broker.rs`: a website from elsewhere |
+| 14b | Editing together | Strangers read or change a page, or fill the service's memory | Off by default; exact origin check; write access asked from GitHub at every connection; limits on people, message size and waiting bytes; nothing is stored or logged | `broker.rs`: people on a page; `live.rs`; `live.spec.ts`: without the switch |
+| 14c | Files from a co-author | A name or picture that attacks the studio, or a request for files that are not shared | Only files used in the page are given out; fixed name pattern; SVG with programs refused | `live.spec.ts`: no other files |
 | 15 | Broker secrets and logs | App key or page content leaks | Secret only from the environment, tokens only in memory, logs hold route patterns and status codes | `broker.rs`: without showing secrets |
 | 16 | Content from a shared repository | A co-author's commit attacks the studio | Treated exactly like an opened file (1 to 5); folders checked in Rust; Git IDs verified | `github.spec.ts`: broken project. Phase 5 import tests |
 | 17 | Page content to native commands | Content calls file or process commands in the desktop or mobile app | Planned: few narrow commands, validated paths, no access from the sandbox frame or remote pages | P0.8 command tests |
@@ -39,4 +41,6 @@ published pages.
 - Other sites on the same `user.github.io` address share storage with the studio. The hosted studio therefore
   needs its own domain, and this must be settled before GitHub access is stored anywhere.
 - Marking a page private keeps it off the site, not out of a public repository.
+- The names shown while editing together come from the other browsers. Someone with write access could show another name.
+- The service that passes these messages on could read them, so it must be run by someone the authors trust.
 - Answers to quizzes and hidden solutions are visible in a site's files.
