@@ -126,6 +126,19 @@ and against GitHub itself on 2026-12-29.
 - **Hosting:** the studio and broker must share a site (such as `app.` and `auth.` of one domain), or the strict
   cookie will not be sent.
 
+### D14. Project files (2026-12-29)
+`crates/document` turns a set of files into a project tree and turns each structural edit into a list of file
+changes. It does no I/O, so browser storage, desktop folders and GitHub all use the same code.
+
+- **`hypomnema.config.json`** at the top holds the title and the author's folders (D7). The folders may not overlap,
+  leave the project, or be in `.git` or `.github`.
+- **Folders are chapters.** `_module.json` in a folder gives its title and the order of its items.
+- **Order is a list of IDs.** Items missing from the list come last, and IDs without a file are kept with a warning,
+  so files added or removed outside the app never break a project.
+- **A damaged file is reported, not hidden.** It stays in the tree, and can be moved or removed unchanged.
+- **Removing a chapter removes its whole folder,** including files we do not know. The studio must say so first.
+- **Layout detection uses file paths only.** A repository with other work gets one new folder for everything of ours.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

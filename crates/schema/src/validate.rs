@@ -228,7 +228,7 @@ fn validate_text(text: &Value, push: &mut impl FnMut(Severity, IssueKind)) {
     }
 }
 
-fn is_valid_id(id: &str) -> bool {
+pub fn is_valid_id(id: &str) -> bool {
     (1..=64).contains(&id.len())
         && id
             .bytes()

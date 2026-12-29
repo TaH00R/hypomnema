@@ -442,6 +442,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "hypomnema-document"
+version = "0.0.0"
+dependencies = [
+ "hypomnema-schema",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "ts-rs",
+]
+
+[[package]]
 name = "hypomnema-github-auth"
 version = "0.0.0"
 dependencies = [
@@ -490,6 +501,7 @@ dependencies = [
 name = "hypomnema-wasm"
 version = "0.0.0"
 dependencies = [
+ "hypomnema-document",
  "hypomnema-schema",
  "hypomnema-simulation",
  "serde_json",

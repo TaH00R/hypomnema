@@ -5,15 +5,20 @@
 mod canonical;
 mod edit;
 mod model;
+mod project;
 mod validate;
 
 pub use canonical::to_canonical_json;
 pub use edit::{BlockEdit, PageParts, join_page, split_page};
 pub use model::{Block, Page, Status, Visibility};
-pub use validate::{Issue, IssueKind, Severity, validate_page};
+pub use project::{Layout, Module, ProjectConfig, is_safe_path};
+pub use validate::{Issue, IssueKind, Severity, is_valid_id, validate_page};
 
 /// Newest page format this engine understands.
 pub const PAGE_SCHEMA_VERSION: u32 = 1;
+
+/// Newest project and module format this engine understands.
+pub const PROJECT_SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SchemaError {

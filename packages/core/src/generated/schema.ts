@@ -34,6 +34,20 @@ message: string, };
 
 export type IssueKind = { "code": "unsupportedPageVersion", found: number, supported: number, } | { "code": "invalidId", id: string, } | { "code": "invalidSlug", slug: string, } | { "code": "emptyTitle" } | { "code": "unknownVisibility", value: JsonValue, } | { "code": "unknownStatus", value: JsonValue, } | { "code": "duplicateBlockId", id: string, } | { "code": "invalidBlockVersion" } | { "code": "unknownBlockType", kind: string, } | { "code": "newerBlockVersion", kind: string, found: number, supported: number, } | { "code": "unknownMark", mark: string, } | { "code": "invalidField", field: string, expected: string, };
 
+/**
+ * Folders the author chose, relative to the config file. Nothing outside them is changed.
+ */
+export type Layout = { content: string, simulations: string, assets: string, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+
+/**
+ * `_module.json`: describes the folder it is in.
+ */
+export type Module = { schemaVersion: number, id: string, title: string, 
+/**
+ * Same meaning as [`ProjectConfig::children`].
+ */
+children: Array<string>, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+
 export type Page = { schemaVersion: number, id: string, title: string, slug: string, visibility: Visibility, status: Status, blocks: Array<Block>, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 /**
@@ -45,6 +59,15 @@ export type PageParts = {
  * The page without its blocks.
  */
 page: string, blocks: Array<string>, };
+
+/**
+ * `hypomnema.config.json`, always at the top of the repository or folder.
+ */
+export type ProjectConfig = { schemaVersion: number, id: string, title: string, layout: Layout, 
+/**
+ * Order of the top-level pages and modules, by ID. Items missing here come last.
+ */
+children: Array<string>, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 export type Severity = "error" | "warning";
 

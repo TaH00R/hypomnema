@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, fs, path::Path};
 
-use hypomnema_wasm::{canonicalize_page, page_issues, run_simulation};
+use hypomnema_wasm::{canonicalize_page, edit_project, load_project, page_issues, run_simulation};
 use serde_json::{Value, json};
 
 const TESTS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests");
@@ -41,6 +41,21 @@ fn native_simulations_match_golden_file() {
         results.insert(name.to_owned(), output.into());
     }
     compare(&results, "simulations.json");
+}
+
+/// Each fixture is `{ files, edits }`; every edit starts from the same files.
+#[test]
+fn native_project_results_match_golden_file() {
+    let source = fs::read_to_string(Path::new(TESTS).join("fixtures/projects/course.json"));
+    let fixture: Value = serde_json::from_str(&source.unwrap()).unwrap();
+    let files = fixture["files"].to_string();
+    let mut results = BTreeMap::<String, Value>::new();
+    results.insert("load".into(), load_project(&files).unwrap().into());
+    for (name, edit) in fixture["edits"].as_object().unwrap() {
+        let result = edit_project(&files, &edit.to_string()).unwrap_or_else(|e| e);
+        results.insert(name.clone(), result.into());
+    }
+    compare(&results, "projects.json");
 }
 
 fn compare(results: &BTreeMap<String, Value>, file: &str) {

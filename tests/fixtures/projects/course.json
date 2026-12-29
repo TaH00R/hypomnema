@@ -1,0 +1,99 @@
+{
+  "files": {
+    "hypomnema.config.json": "{\"schemaVersion\": 1, \"id\": \"w_1\", \"title\": \"Course\", \"children\": [\"m_alg\", \"p_home\", \"p_later\"], \"future\": 9007199254740993}",
+    "content/home.page.json": "{\"schemaVersion\": 1, \"id\": \"p_home\", \"slug\": \"home\", \"title\": \"Home\", \"blocks\": [], \"visibility\": \"public\"}",
+    "content/algebra/_module.json": "{\"schemaVersion\": 1, \"id\": \"m_alg\", \"title\": \"Algebra\", \"children\": [\"p_vec\", \"p_mat\"], \"note\": \"keep\"}",
+    "content/algebra/matrices.page.json": "{\"schemaVersion\": 1, \"id\": \"p_mat\", \"slug\": \"matrices\", \"title\": \"Matrices\", \"blocks\": []}",
+    "content/algebra/vectors.page.json": "{\"schemaVersion\": 1, \"id\": \"p_vec\", \"slug\": \"vectors\", \"title\": \"Vectors\", \"blocks\": [], \"big\": 9007199254740993}",
+    "content/algebra/sketch.txt": "not ours",
+    "content/loose/vectors.page.json": "{\"schemaVersion\": 1, \"id\": \"p_other\", \"slug\": \"vectors\", \"title\": \"Other vectors\", \"blocks\": []}",
+    "content/broken.page.json": "{",
+    "models/train.py": "print(1)"
+  },
+  "edits": {
+    "newPage": {
+      "type": "newPage",
+      "id": "p_new",
+      "title": "Über Größe & 数学!",
+      "parent": null
+    },
+    "newPageSameName": {
+      "type": "newPage",
+      "id": "p_new",
+      "title": "Vectors",
+      "parent": "content/algebra"
+    },
+    "newPageDeviceName": {
+      "type": "newPage",
+      "id": "p_new",
+      "title": "Con",
+      "parent": null
+    },
+    "newModule": {
+      "type": "newModule",
+      "id": "m_new",
+      "title": "???",
+      "parent": "content/algebra"
+    },
+    "movePageAcross": {
+      "type": "move",
+      "path": "content/loose/vectors.page.json",
+      "parent": "content/algebra",
+      "index": 1
+    },
+    "moveWithin": {
+      "type": "move",
+      "path": "content/algebra/matrices.page.json",
+      "parent": "content/algebra",
+      "index": 0
+    },
+    "moveBroken": {
+      "type": "move",
+      "path": "content/broken.page.json",
+      "parent": "content/algebra",
+      "index": 0
+    },
+    "moveModule": {
+      "type": "move",
+      "path": "content/algebra",
+      "parent": "content/loose",
+      "index": 0
+    },
+    "moveIntoItself": {
+      "type": "move",
+      "path": "content/algebra",
+      "parent": "content/algebra",
+      "index": 0
+    },
+    "removeModule": {
+      "type": "remove",
+      "path": "content/algebra"
+    },
+    "removeOutside": {
+      "type": "remove",
+      "path": "models/train.py"
+    },
+    "renameModule": {
+      "type": "renameModule",
+      "path": "content/algebra",
+      "title": "Linear algebra",
+      "id": "unused"
+    },
+    "titleForLoose": {
+      "type": "renameModule",
+      "path": "content/loose",
+      "title": "Loose ends",
+      "id": "m_loose"
+    },
+    "renameProject": {
+      "type": "renameProject",
+      "title": " "
+    },
+    "duplicateId": {
+      "type": "newPage",
+      "id": "p_vec",
+      "title": "X",
+      "parent": null
+    }
+  }
+}

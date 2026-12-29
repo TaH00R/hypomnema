@@ -1,8 +1,10 @@
 //! Browser bindings for the core. Pages cross the boundary as JSON text, so Rust alone
 //! decides how source files are written.
 
+use hypomnema_document::{Edit, Files, apply, load, new_project, suggest_layout};
 use hypomnema_schema::{
-    BlockEdit, SchemaError, join_page, parse_page, split_page, to_canonical_json, validate_page,
+    BlockEdit, Layout, SchemaError, join_page, parse_page, split_page, to_canonical_json,
+    validate_page,
 };
 use hypomnema_simulation::{Graph, Limits, Simulation};
 use wasm_bindgen::prelude::*;
@@ -38,6 +40,32 @@ pub fn run_simulation_js(graph: &str, parameters: &str) -> Result<String, JsErro
     run_simulation(graph, parameters).map_err(|error| JsError::new(&error))
 }
 
+/// Takes a JSON object of file texts by path; returns `Project` JSON.
+#[wasm_bindgen(js_name = loadProject)]
+pub fn load_project_js(files: &str) -> Result<String, JsError> {
+    load_project(files).map_err(|error| JsError::new(&error))
+}
+
+/// Returns the files an `Edit` changes, as a JSON array of `Change`.
+#[wasm_bindgen(js_name = editProject)]
+pub fn edit_project_js(files: &str, edit: &str) -> Result<String, JsError> {
+    edit_project(files, edit).map_err(|error| JsError::new(&error))
+}
+
+/// Returns the files of an empty project. `layout` is `Layout` JSON.
+#[wasm_bindgen(js_name = newProject)]
+pub fn new_project_js(id: &str, title: &str, layout: &str) -> Result<String, JsError> {
+    let layout: Layout = serde_json::from_str(layout)?;
+    Ok(serde_json::to_string(&new_project(id, title, layout)?)?)
+}
+
+/// Takes a JSON array of paths; returns `Suggestion` JSON.
+#[wasm_bindgen(js_name = suggestLayout)]
+pub fn suggest_layout_js(paths: &str) -> Result<String, JsError> {
+    let paths: Vec<String> = serde_json::from_str(paths)?;
+    Ok(serde_json::to_string(&suggest_layout(&paths))?)
+}
+
 // `JsError` only works inside a JavaScript host, so native tests call these instead.
 
 pub fn canonicalize_page(source: &str) -> Result<String, SchemaError> {
@@ -57,4 +85,17 @@ pub fn run_simulation(graph: &str, parameters: &str) -> Result<String, String> {
         .run(&parameters, Limits::default())
         .map_err(|e| e.to_string())?;
     serde_json::to_string(&output).map_err(|e| e.to_string())
+}
+
+pub fn load_project(files: &str) -> Result<String, String> {
+    let files: Files = serde_json::from_str(files).map_err(|e| e.to_string())?;
+    let project = load(&files).map_err(|e| e.to_string())?;
+    serde_json::to_string(&project).map_err(|e| e.to_string())
+}
+
+pub fn edit_project(files: &str, edit: &str) -> Result<String, String> {
+    let files: Files = serde_json::from_str(files).map_err(|e| e.to_string())?;
+    let edit: Edit = serde_json::from_str(edit).map_err(|e| e.to_string())?;
+    let changes = apply(&files, edit).map_err(|e| e.to_string())?;
+    serde_json::to_string(&changes).map_err(|e| e.to_string())
 }

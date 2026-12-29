@@ -4,7 +4,7 @@ How we build what [HYPOMNEMA_FULL_SCOPE.md](HYPOMNEMA_FULL_SCOPE.md) specifies. 
 says *what*; this file says *in what order* and *what counts as done*. "§" refers to the scope document.
 Decisions and unresolved questions live in [docs/DECISIONS.md](docs/DECISIONS.md).
 
-**Current phase: 0.** Tick tasks here as they land. A task is done when its check passes, not when
+**Current phase: 1.** Tick tasks here as they land. A task is done when its check passes, not when
 its code exists.
 
 ## Approach
@@ -63,6 +63,26 @@ Owners use the §11 split: **A** core/platform, **B** editor/reader. Swap as nee
 preferred technology fails its check, change it now.
 
 **Order:** P0.2 and P0.5 start in parallel, then P0.4. P0.3, P0.6 and P0.7 are independent of each other.
+
+## Phase 1: Workspace
+
+- [x] **P1.1 Project format.** Config, modules, page tree, structural edits and project-wide validation in Rust.
+      *Check:* every edit keeps unknown fields and files; bad paths, duplicate IDs and duplicate slugs are reported;
+      native and browser agree.
+- [x] **P1.2 Layout detection** (D7). *Check:* fixtures for an empty repo, an existing project, a code repo and a
+      notes repo each give the expected suggestion.
+- [ ] **P1.3 Workspaces in the web studio.** Several workspaces, chapters, moving, renaming, deleting. *Check:* works
+      by keyboard; pages saved by the Phase 0 editor appear in a workspace unchanged.
+- [ ] **P1.4 Save to GitHub, basic** (moved up from Phase 5). Connect, pick a repository, confirm the layout, review
+      the changed files, commit; open a workspace from a repository. *Check:* a stale branch is refused without
+      losing local work; files outside the layout are never changed.
+- [ ] **P1.5 Backup.** Export and import a whole project as a file. *Check:* export → import gives equal content.
+- [ ] **P1.6 Revisions and recovery.** Checkpoints, restore, storage-full handling, migrations. *Check:* kill the app
+      mid-edit and recover; a full disk gives a clear message and loses nothing; a v0 fixture migrates.
+- [ ] **P1.7 Real folders on desktop.** Atomic writes, outside changes noticed. *Check:* kill the app mid-save and
+      the file is intact; an outside edit is never overwritten silently.
+- [ ] **P1.8 Markdown.** Convert `.md` files to lessons. *Check:* originals stay and unsupported parts are reported.
+- [ ] **P1.9 Minimal site.** Build public pages into a linked static site. *Check:* private pages are absent.
 
 ## Phases 1–7
 

@@ -9,6 +9,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+hypomnema-document = { path = "../document" }
 hypomnema-schema = { path = "../schema" }
 hypomnema-simulation = { path = "../simulation" }
 serde_json.workspace = true
