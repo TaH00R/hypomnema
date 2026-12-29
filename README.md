@@ -66,7 +66,7 @@ pnpm tauri android build --debug --apk --target aarch64
 
 Holds the GitHub App's secret so the browser never does (D13). Put `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`
 in `services/github-auth/.env`, which Git ignores, then run it from that folder with `cargo run`. The app needs
-the callback URL `http://localhost:8787/callback` and *Contents: read and write*. Other settings are in
+the callback URL `http://localhost:8787/callback` and *Contents: read and write*. Add *Pages: read and write* to let the studio turn websites on by itself (D18). Other settings are in
 `src/config.rs`. Its tests use a fake GitHub and need no credentials.
 
 `pnpm dev` uses this local broker. A build shows GitHub features only if `BROKER_URL` is set.

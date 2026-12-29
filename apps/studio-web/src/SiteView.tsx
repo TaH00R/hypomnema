@@ -1,7 +1,7 @@
 import { planSite, type Edit, type Files, type Item, type Project, type SitePlan } from "@hypomnema/core";
 import { listPages, renderSite, renderSitePage, type Styles } from "@hypomnema/renderer/site";
 import { strToU8, zipSync } from "fflate";
-import { Download, Monitor, Smartphone } from "lucide-react";
+import { Download, Monitor, Send, Smartphone } from "lucide-react";
 import {
   startTransition,
   useEffect,
@@ -14,6 +14,8 @@ import {
 import { errorText } from "./autosave";
 import { ColorField } from "./ColorField";
 import { download } from "./download";
+import { brokerUrl } from "./github";
+import { PublishDialog } from "./PublishDialog";
 import { siteStyles } from "./siteStyles";
 import { readFiles } from "./store";
 import { flatten } from "./tree";
@@ -31,6 +33,8 @@ interface Props {
   /** Changes whenever the files may have changed. */
   project: Project;
   lead: ReactNode;
+  /** Starts with the publish dialog open. */
+  publishing: boolean;
   onEdit: (edit: Edit) => Promise<void>;
 }
 
@@ -53,13 +57,14 @@ function choose(choices: Choices, edit: Edit): Choices {
 }
 
 /** Decides what is on the website and how it looks, beside a live preview. */
-export function SiteView({ workspace, project, lead, onEdit }: Props) {
+export function SiteView({ workspace, project, lead, publishing, onEdit }: Props) {
   // Shown before they are stored, so that a quick second choice builds on the first.
   const [{ site, children }, showChoice] = useOptimistic<Choices, Edit>(project, choose);
   const [error, setError] = useState<string>();
   const [description, setDescription] = useState(site.description);
   const [built, setBuilt] = useState<{ plan: SitePlan; files: Files; styles: Styles }>();
   const [phone, setPhone] = useState(false);
+  const [publish, setPublish] = useState(publishing);
 
   useEffect(() => {
     let current = true;
@@ -120,18 +125,26 @@ export function SiteView({ workspace, project, lead, onEdit }: Props) {
         <button disabled={!ready} onClick={save}>
           <Download aria-hidden /> Download
         </button>
+        {brokerUrl && (
+          <button className="primary" disabled={!ready} onClick={() => setPublish(true)}>
+            <Send aria-hidden /> Publish…
+          </button>
+        )}
       </div>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
+      {publish && built && ready && (
+        <PublishDialog workspace={workspace} {...built} onClose={() => setPublish(false)} />
+      )}
       <div className="site-columns">
         <section className="site-settings" aria-label="Website settings">
           <h2>Pages</h2>
           <p className="hint" role="status">
             {shown} of {pages.length} {pages.length === 1 ? "page is" : "pages are"} on the website. All
-            others stay private.
+            others stay private. A page named “Home” opens the website.
           </p>
           <PageChoice items={children} onEdit={edit} />
           <h2>Style</h2>

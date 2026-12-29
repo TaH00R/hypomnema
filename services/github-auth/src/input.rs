@@ -2,9 +2,10 @@ use std::collections::HashSet;
 
 use serde::Deserialize;
 
-use crate::error::Error;
+use crate::{error::Error, site::OUR_SITE_FILES};
 
 const MAX_FILES: usize = 500;
+const MAX_SITE_FILES: usize = 2000;
 const MAX_BLOBS: usize = 50;
 
 #[derive(Deserialize)]
@@ -63,6 +64,34 @@ impl Commit {
             check_path(path)?;
             if !seen.insert(path) {
                 let message = format!("{path:?} is listed twice");
+                return Err(Error::invalid(message));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A whole website, which replaces the one before it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Website {
+    /// The commit of the website the author was shown, or `null` if there was none.
+    pub expected_head: Option<String>,
+    pub files: Vec<File>,
+}
+
+impl Website {
+    pub fn check(&self) -> Result<(), Error> {
+        self.expected_head.as_deref().map_or(Ok(()), check_oid)?;
+        if self.files.is_empty() || self.files.len() > MAX_SITE_FILES {
+            let message = format!("a website must have 1 to {MAX_SITE_FILES} files");
+            return Err(Error::invalid(message));
+        }
+        let mut seen = HashSet::from(OUR_SITE_FILES);
+        for File { path, .. } in &self.files {
+            check_path(path)?;
+            if !seen.insert(path) {
+                let message = format!("{path:?} is reserved or listed twice");
                 return Err(Error::invalid(message));
             }
         }

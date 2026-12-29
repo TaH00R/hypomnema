@@ -105,6 +105,7 @@ test("pages stay private until they are chosen, and the preview follows", async 
   await expect(page.getByRole("button", { name: "Download" })).toBeDisabled();
 
   await page.getByRole("checkbox", { name: "First lesson" }).check();
+  await preview(page).getByRole("heading", { name: "First lesson" }).getByRole("link").click();
   await expect(preview(page).getByText("Hello readers")).toBeVisible();
   await page.reload();
   await openSite(page);
@@ -217,8 +218,13 @@ test("the downloaded website holds nothing private and works in a subfolder", as
   }
 });
 
-for (const theme of ["Modern", "Minimal", "Textbook", "Technical", "Vivid"]) {
-  test(`the ${theme} theme is accessible in light and dark, on a computer and a phone`, async ({ page, context }) => {
+const LOOKS = ["Modern", "Minimal", "Textbook", "Technical", "Vivid"].flatMap((theme) =>
+  (["light", "dark"] as const).map((colorScheme) => ({ theme, colorScheme })),
+);
+for (const { theme, colorScheme } of LOOKS) {
+  test(`the ${theme} theme is accessible in ${colorScheme} mode`, async ({ page, context }) => {
+    // Sixteen scans take a while on a slow computer.
+    test.slow();
     await seed(page, TUTORIAL);
     await openSite(page);
     await page.getByRole("radio", { name: new RegExp(theme) }).check();
@@ -226,32 +232,27 @@ for (const theme of ["Modern", "Minimal", "Textbook", "Technical", "Vivid"]) {
     const files = await downloadSite(page);
     const { server, origin } = await serve(files, "/");
     const reader = await context.newPage();
-    for (const colorScheme of ["light", "dark"] as const) {
-      await reader.emulateMedia({ colorScheme });
-      for (const path of ["/", "/mathematics/", "/mathematics/algebra/vectors/", "/models/regression/"]) {
-        for (const width of [1400, 390]) {
-          await reader.setViewportSize({ width, height: 800 });
-          await reader.goto(origin + path);
-          const { violations } = await new AxeBuilder({ page: reader }).analyze();
-          const found = violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html.slice(0, 120))]);
-          expect(found, `${colorScheme} ${path} ${width}`).toEqual([]);
-          const overflow = await reader.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-          expect(overflow, `${path} ${width}`).toBeLessThanOrEqual(0);
-        }
+    await reader.emulateMedia({ colorScheme });
+    for (const path of ["/", "/mathematics/", "/mathematics/algebra/vectors/", "/models/regression/"]) {
+      for (const width of [1400, 390]) {
+        await reader.setViewportSize({ width, height: 800 });
+        await reader.goto(origin + path);
+        const { violations } = await new AxeBuilder({ page: reader }).analyze();
+        const found = violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html.slice(0, 120))]);
+        expect(found, `${colorScheme} ${path} ${width}`).toEqual([]);
+        const overflow = await reader.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        expect(overflow, `${path} ${width}`).toBeLessThanOrEqual(0);
       }
     }
     // Every color, on the page that uses it most.
-    for (const colorScheme of ["light", "dark"] as const) {
-      await reader.emulateMedia({ colorScheme });
-      await reader.setViewportSize({ width: 1400, height: 800 });
-      await reader.goto(`${origin}/`);
-      for (const color of ["teal", "blue", "green", "purple", "red", "orange", "pink", "gray"]) {
-        await reader.evaluate((color) => {
-          for (const e of document.querySelectorAll("[data-color]")) e.setAttribute("data-color", color);
-        }, color);
-        const { violations } = await new AxeBuilder({ page: reader }).withRules(["color-contrast"]).analyze();
-        expect(violations.flatMap(({ nodes }) => nodes.map(({ html }) => html)), `${colorScheme} ${color}`).toEqual([]);
-      }
+    await reader.setViewportSize({ width: 1400, height: 800 });
+    await reader.goto(`${origin}/`);
+    for (const color of ["teal", "blue", "green", "purple", "red", "orange", "pink", "gray"]) {
+      await reader.evaluate((color) => {
+        for (const e of document.querySelectorAll("[data-color]")) e.setAttribute("data-color", color);
+      }, color);
+      const { violations } = await new AxeBuilder({ page: reader }).withRules(["color-contrast"]).analyze();
+      expect(violations.flatMap(({ nodes }) => nodes.map(({ html }) => html)), `${colorScheme} ${color}`).toEqual([]);
     }
     server.close();
   });

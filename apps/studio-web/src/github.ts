@@ -88,7 +88,7 @@ export async function listTree(place: Place, head: string): Promise<Entry[]> {
 }
 
 /** Git's own ID for a file with this text. */
-async function gitId(text: string): Promise<string> {
+export async function gitId(text: string): Promise<string> {
   const content = new TextEncoder().encode(text);
   const header = new TextEncoder().encode(`blob ${content.length}\0`);
   const all = new Uint8Array(header.length + content.length);
@@ -165,4 +165,26 @@ export const commit = (
     message,
     files,
     deletions,
+  });
+
+/** `unknown`: the author has to look at the setting on GitHub. */
+export type Pages = { state: "on"; url: string } | { state: "off" | "unknown" };
+
+/** The published website. */
+export interface Site {
+  head: string | null;
+  private: boolean;
+  files: Entry[];
+  pages: Pages;
+}
+
+type Repo = Omit<Place, "branch">;
+
+export const readSite = (place: Repo) => call<Site>(`${at(place)}/site`);
+
+/** Makes `website` public in place of the one at `expectedHead`. */
+export const publishSite = (place: Repo, expectedHead: string | null, website: Files) =>
+  call<{ head: string; pages: Pages }>(`${at(place)}/site`, {
+    expectedHead,
+    files: Object.entries(website).map(([path, content]) => ({ path, content })),
   });

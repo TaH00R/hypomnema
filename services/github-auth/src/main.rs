@@ -9,6 +9,7 @@ mod error;
 mod github;
 mod input;
 mod session;
+mod site;
 
 use std::sync::Arc;
 
@@ -28,8 +29,9 @@ use crate::{
     config::Config,
     error::Error,
     github::{GitHub, Head, Repository, Tree},
-    input::{Blobs, Commit, check_branch, check_oid, check_repository},
+    input::{Blobs, Commit, Website, check_branch, check_oid, check_repository},
     session::Sessions,
+    site::Site,
 };
 
 const MAX_BODY: usize = 5 * 1024 * 1024;
@@ -77,6 +79,10 @@ async fn main() {
         .route("/api/repositories/{owner}/{name}/tree", get(tree))
         .route("/api/repositories/{owner}/{name}/files", post(files))
         .route("/api/repositories/{owner}/{name}/commits", post(commit))
+        .route(
+            "/api/repositories/{owner}/{name}/site",
+            get(site).post(publish),
+        )
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .route_layer(middleware::from_fn_with_state(app.clone(), guard))
         .layer(cors)
@@ -258,6 +264,32 @@ async fn commit(
         .github
         .commit(&app.config, &token, &owner, &name, &commit);
     Ok(Json(json!({ "head": new.await? })))
+}
+
+async fn site(
+    State(app): Shared,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+) -> Result<Json<Site>, Error> {
+    let token = app.token(&headers)?;
+    check_repository(&owner, &name)?;
+    let site = app.github.site(&app.config, &token, &owner, &name);
+    Ok(Json(site.await?))
+}
+
+async fn publish(
+    State(app): Shared,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+    Json(website): Json<Website>,
+) -> Result<Json<Value>, Error> {
+    let token = app.token(&headers)?;
+    check_repository(&owner, &name)?;
+    website.check()?;
+    let published = app
+        .github
+        .publish(&app.config, &token, &owner, &name, &website);
+    Ok(Json(published.await?))
 }
 
 impl App {

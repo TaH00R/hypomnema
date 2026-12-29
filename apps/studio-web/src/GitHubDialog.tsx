@@ -235,16 +235,7 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
     >
       {note && <p role="status">{note}</p>}
       {step.at === "signedOut" && (
-        <>
-          <p>GitHub will ask which repositories HYPOMNEMA may use. You can change that later.</p>
-          <a
-            className="button primary"
-            href={`${brokerUrl}/login`}
-            onClick={() => rememberPlace(workspace ? "saveToGitHub" : "openFromGitHub")}
-          >
-            Connect to GitHub
-          </a>
-        </>
+        <ConnectButton returnTo={workspace ? "saveToGitHub" : "openFromGitHub"} />
       )}
       {step.at === "failed" && (
         <p role="alert" className="error">
@@ -399,10 +390,19 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
 
 /** What to return to after signing in, because GitHub sends people to the start page. */
 const RETURN_TO = "hypomnema-return-to";
-type GitHubDialogKind = "saveToGitHub" | "openFromGitHub";
+type GitHubDialogKind = "saveToGitHub" | "openFromGitHub" | "publish";
 
 const rememberPlace = (dialog: GitHubDialogKind) =>
   sessionStorage.setItem(RETURN_TO, JSON.stringify({ address: location.hash, dialog }));
+
+export const ConnectButton = ({ returnTo }: { returnTo: GitHubDialogKind }) => (
+  <>
+    <p>GitHub will ask which repositories HYPOMNEMA may use. You can change that later.</p>
+    <a className="button primary" href={`${brokerUrl}/login`} onClick={() => rememberPlace(returnTo)}>
+      Connect to GitHub
+    </a>
+  </>
+);
 
 export function takeReturnAddress(): { address: string; dialog: GitHubDialogKind } | null {
   const saved = sessionStorage.getItem(RETURN_TO);

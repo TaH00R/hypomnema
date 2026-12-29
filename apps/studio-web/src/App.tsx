@@ -46,7 +46,7 @@ import { findItem, parentOf } from "./tree";
 const SiteView = lazy(async () => ({ default: (await import("./SiteView")).SiteView }));
 
 type Open =
-  | { kind: "site" }
+  | { kind: "site"; publishing?: boolean }
   | { kind: "page"; page: OpenPage; opening: number }
   | { kind: "damaged"; path: string; source: string; reason: string };
 
@@ -156,7 +156,8 @@ export function App() {
       const { id: workspace } = known ?? all[0]!;
       await showWorkspace(workspace);
       if (known && path) await showPage(workspace, path);
-      if (returning) openDialog({ kind: returning.dialog });
+      if (returning?.dialog === "publish") setCurrent({ kind: "site", publishing: true });
+      else if (returning) openDialog({ kind: returning.dialog });
     });
   }, []);
 
@@ -438,6 +439,7 @@ export function App() {
               workspace={workspace}
               project={project}
               lead={lead}
+              publishing={current.publishing ?? false}
               onEdit={edit}
             />
           </Suspense>

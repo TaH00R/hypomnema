@@ -115,7 +115,7 @@ and against GitHub itself on 2026-12-29.
 | Read a branch head, commit | GraphQL `repository.ref`, `createCommitOnBranch` with `expectedHeadOid` |
 | Sign out | `DELETE /applications/{client_id}/token` |
 
-- **Permissions:** Contents read and write only. Pull requests and Workflows are added when Phase 5 needs them.
+- **Permissions:** Contents read and write; Pages read and write is optional (D18). Pull requests and Workflows are added when Phase 5 needs them.
   `http://localhost` callback addresses work, although the docs do not say so.
 - **The browser holds only a random session cookie:** `HttpOnly`, `SameSite=Strict`, and `__Host-` with HTTPS.
   Changes are accepted only from the studio's exact origin.
@@ -174,8 +174,8 @@ that commit (the base).
 `plan_site` in Rust decides which pages the website has, their addresses and their order. `renderSite` turns that plan
 into files. The renderer never looks for pages itself, so private pages cannot slip in.
 
-- **Addresses follow folders:** the chapter's folder name, then the page's `slug`. The first public page at the top
-  level opens the start page. Chapters without public pages are left out, including their names.
+- **Addresses follow folders:** the chapter's folder name, then the page's `slug`. A public top-level page with the
+  slug `home` or `index` opens the start page; any other page keeps its own address. Chapters without public pages are left out, including their names.
 - **Problems block the website:** two pages with one address, an address that is not valid, or a page from a newer
   version. No page is ever left out silently.
 - **Style is stored apart from lessons,** in `site` of the config and `color` and `description` of a chapter. Themes
@@ -188,6 +188,22 @@ into files. The renderer never looks for pages itself, so private pages cannot s
   nothing.
 - **The preview frame has `allow-same-origin` but never `allow-scripts`.** The studio follows its links from outside.
 - **The studio's own look** is a setting of the browser and is not stored in projects.
+
+### D18. Publishing (2026-12-29)
+The broker's `/site` puts the finished website on the branch `gh-pages` of the workspace's repository, which GitHub
+Pages serves. Checked against GitHub's REST docs for Git trees, commits, refs and Pages, version 2026-03-10.
+
+- **One commit replaces the whole website.** Nothing is visible until the branch moves, and it moves only if it is
+  still where the author's review started (`force: false`). The first commit has no parent, so the branch shares
+  nothing with the lessons.
+- **The studio cannot name a branch.** Publishing writes `gh-pages` and nothing else.
+- **Websites from elsewhere are left alone.** A `gh-pages` branch without our marker file, or Pages set to another
+  source, is refused. A `CNAME` file (the site's own domain) is kept.
+- **The review lists every public page** and what is new, changed or removed, by comparing Git IDs. What was reviewed
+  is exactly what is sent.
+- **Turning Pages on** needs the app's Pages permission and a person who may change that setting. Without them the
+  website is still stored and the studio explains the three clicks on GitHub.
+- **Removed pages stay in the branch's history.** The review says so.
 
 ## Open
 

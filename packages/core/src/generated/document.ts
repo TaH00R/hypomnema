@@ -60,7 +60,7 @@ color: string, children: Array<SiteEntry>, };
  */
 export type SitePlan = { title: string, description: string, theme: string, color: string, 
 /**
- * The first public page at the top level. Its text opens the start page.
+ * The public top-level page with one of [`HOME`] as its slug. Its text opens the start page.
  */
 home: SiteEntry | null, 
 /**

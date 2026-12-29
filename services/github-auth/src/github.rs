@@ -11,7 +11,7 @@ const API_VERSION: &str = "2026-03-10";
 
 /// Everything this service asks of GitHub. Hosts come only from the configuration.
 pub struct GitHub {
-    client: Client,
+    pub(crate) client: Client,
 }
 
 /// Has no `Debug`, so it cannot be printed by accident.
@@ -37,15 +37,15 @@ pub struct Head {
 
 #[derive(Serialize)]
 pub struct Tree {
-    files: Vec<Entry>,
+    pub(crate) files: Vec<Entry>,
     /// The repository is so large that GitHub left files out.
-    truncated: bool,
+    pub(crate) truncated: bool,
 }
 
 #[derive(Serialize)]
-struct Entry {
-    path: String,
-    id: String,
+pub(crate) struct Entry {
+    pub(crate) path: String,
+    pub(crate) id: String,
     size: u64,
 }
 
@@ -153,6 +153,23 @@ impl GitHub {
         name: &str,
         branch: &str,
     ) -> Result<Head, Error> {
+        let (head, private) = self.find_head(config, token, owner, name, branch).await?;
+        Ok(Head {
+            head: head.ok_or_else(Error::not_found)?,
+            private,
+        })
+    }
+
+    /// The commit a branch points to, if there is such a branch, and whether the
+    /// repository is private.
+    pub(crate) async fn find_head(
+        &self,
+        config: &Config,
+        token: &str,
+        owner: &str,
+        name: &str,
+        branch: &str,
+    ) -> Result<(Option<String>, bool), Error> {
         const QUERY: &str = "query($owner: String!, $name: String!, $ref: String!) {
             repository(owner: $owner, name: $name) {
                 isPrivate
@@ -164,11 +181,13 @@ impl GitHub {
         });
         let reply = self.graphql(config, token, QUERY, variables).await?;
         let repository = &reply["data"]["repository"];
+        let private = repository["isPrivate"].as_bool();
         let head = repository["ref"]["target"]["oid"].as_str();
-        Ok(Head {
-            head: head.ok_or_else(Error::not_found)?.to_owned(),
-            private: repository["isPrivate"].as_bool().unwrap_or(false),
-        })
+        // Without a repository there is no answer to whether it is private.
+        Ok((
+            head.map(str::to_owned),
+            private.ok_or_else(Error::not_found)?,
+        ))
     }
 
     /// All ordinary files at a commit. Leaves out symbolic links and submodules, which
@@ -305,7 +324,7 @@ fn list(value: &Value) -> &[Value] {
 }
 
 /// Error texts here are our own: a library's message could include a URL or header.
-async fn send(request: RequestBuilder) -> Result<Value, Error> {
+pub(crate) async fn send(request: RequestBuilder) -> Result<Value, Error> {
     let request = request.header("X-GitHub-Api-Version", API_VERSION);
     let response = request
         .send()
@@ -319,9 +338,7 @@ async fn send(request: RequestBuilder) -> Result<Value, Error> {
             .map_err(|_| Error::github("GitHub sent an unexpected reply")),
         StatusCode::UNAUTHORIZED => Err(Error::signed_out()),
         StatusCode::NOT_FOUND => Err(Error::not_found()),
-        StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS => Err(Error::github(
-            "GitHub refused the request. You may have reached its limit; try again later",
-        )),
+        StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS => Err(Error::refused()),
         status => Err(Error::github(format!("GitHub answered {status}"))),
     }
 }

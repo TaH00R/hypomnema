@@ -44,12 +44,22 @@ impl Error {
         Self::new(StatusCode::NOT_FOUND, "notFound", message)
     }
 
-    pub fn stale(current_head: String) -> Self {
+    pub fn stale(current_head: impl Into<Option<String>>) -> Self {
         let message = "the branch has changed since you last loaded it";
         Self {
-            current_head: Some(current_head),
+            current_head: current_head.into(),
             ..Self::new(StatusCode::CONFLICT, "stale", message)
         }
+    }
+
+    /// GitHub itself said that this is not allowed.
+    pub fn refused() -> Self {
+        let message = "GitHub refused the request. You may have reached its limit; try again later";
+        Self::new(StatusCode::BAD_GATEWAY, "refused", message)
+    }
+
+    pub fn is(&self, code: &str) -> bool {
+        self.code == code
     }
 
     pub fn github(message: impl Into<String>) -> Self {

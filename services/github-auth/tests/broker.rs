@@ -10,9 +10,9 @@ use std::{
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::State,
-    http::{HeaderMap, StatusCode},
-    routing::{delete, get, post},
+    extract::{Path, State},
+    http::{HeaderMap, Method, StatusCode},
+    routing::{any, delete, get, post},
 };
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use reqwest::{Client, Response, Url, redirect};
@@ -25,12 +25,25 @@ const STUDIO: &str = "http://localhost:5173";
 const START: &str = "1111111111111111111111111111111111111111";
 const NEXT: &str = "2222222222222222222222222222222222222222";
 
+const PUBLISHED: &str = "3333333333333333333333333333333333333333";
+const SITE: &str = "/api/repositories/ada/notes/site";
+
 #[derive(Default)]
 struct Fake {
     head: String,
     exchanges: Vec<String>,
     commits: Vec<Value>,
     revoked: Vec<String>,
+    /// The branch `gh-pages` and the paths in it.
+    site_head: Option<String>,
+    site_files: Vec<String>,
+    /// Requests that write Git objects, branches or settings: method, path and body.
+    writes: Vec<(String, String, Value)>,
+    /// The Pages setting, or the status GitHub answers instead.
+    pages: Option<Value>,
+    pages_refused: bool,
+    /// Someone else publishes just before the branch is moved.
+    site_race: bool,
 }
 type Shared = State<Arc<Mutex<Fake>>>;
 
@@ -69,7 +82,10 @@ async fn fake_github() -> (String, Arc<Mutex<Fake>>) {
             json!({"data": {"repository": {"f0": text, "f1": image, "f2": long, "f3": null}}})
         } else if input.is_null() {
             let known = variables["name"] == "notes" && variables["ref"] == "refs/heads/main";
-            let found = known.then(|| json!({"target": {"oid": fake.head}}));
+            let site = fake.site_head.as_ref();
+            let site = site.filter(|_| variables["ref"] == "refs/heads/gh-pages");
+            let found = known.then_some(&fake.head).or(site);
+            let found = found.map(|head| json!({"target": {"oid": head}}));
             json!({"data": {"repository": {"isPrivate": true, "ref": found}}})
         } else if input["expectedHeadOid"] == fake.head.as_str() {
             fake.commits.push(input.clone());
@@ -84,6 +100,47 @@ async fn fake_github() -> (String, Arc<Mutex<Fake>>) {
         let body = String::from_utf8(body.to_vec()).unwrap();
         fake.lock().unwrap().revoked.push(body);
         StatusCode::NO_CONTENT
+    }
+    async fn repository(
+        State(fake): Shared,
+        method: Method,
+        Path(path): Path<String>,
+        body: Bytes,
+    ) -> (StatusCode, Json<Value>) {
+        let mut fake = fake.lock().unwrap();
+        let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+        if method != Method::GET {
+            let write = (method.to_string(), path.clone(), body.clone());
+            fake.writes.push(write);
+        }
+        let ok = |body| (StatusCode::OK, Json(body));
+        let fail = |status| (status, Json(json!({})));
+        match (method.as_str(), path.as_str()) {
+            (_, "pages") if fake.pages_refused => fail(StatusCode::FORBIDDEN),
+            ("GET", "pages") => fake.pages.clone().map_or(fail(StatusCode::NOT_FOUND), ok),
+            ("POST", "pages") => {
+                let mut pages = body;
+                pages["html_url"] = json!("https://ada.github.io/notes/");
+                fake.pages = Some(pages.clone());
+                ok(pages)
+            }
+            ("POST", "git/trees") => ok(json!({"sha": "tree"})),
+            ("POST", "git/commits") => ok(json!({"sha": PUBLISHED})),
+            ("POST", "git/refs") | ("PATCH", "git/refs/heads/gh-pages") => {
+                if fake.site_race {
+                    fake.site_head = Some(START.into());
+                    return fail(StatusCode::UNPROCESSABLE_ENTITY);
+                }
+                fake.site_head = Some(PUBLISHED.into());
+                ok(json!({}))
+            }
+            ("GET", tree) if tree.starts_with("git/trees/") => {
+                let entry = |path| json!({"path": path, "mode": "100644", "sha": NEXT, "size": 3});
+                let files: Vec<_> = fake.site_files.iter().map(entry).collect();
+                ok(json!({"truncated": false, "tree": files}))
+            }
+            other => panic!("unexpected request {other:?}"),
+        }
     }
     let installations = json!({"installations": [{"id": 7}]});
     let repositories = json!({"repositories": [{
@@ -107,6 +164,7 @@ async fn fake_github() -> (String, Arc<Mutex<Fake>>) {
             &format!("/repos/ada/notes/git/trees/{START}"),
             get(|| async { Json(tree) }),
         )
+        .route("/repos/ada/notes/{*path}", any(repository))
         .route("/applications/client-id/token", delete(revoke))
         .with_state(fake.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -362,6 +420,140 @@ async fn files_are_listed_read_and_deleted() {
     let commit = broker.github.lock().unwrap().commits[0].clone();
     let expected = json!({"additions": [], "deletions": [{"path": "old.json"}]});
     assert_eq!(commit["fileChanges"], expected);
+}
+
+fn website(head: Option<&str>) -> Value {
+    json!({"expectedHead": head, "files": [{"path": "index.html", "content": "<p>é"}]})
+}
+
+#[tokio::test]
+async fn a_website_goes_to_its_own_branch_and_can_be_replaced() {
+    let mut broker = Broker::start().await;
+    assert_eq!(broker.post(SITE, Some(STUDIO), &website(None)).await.0, 401);
+    broker.sign_in().await;
+    let before: Value = broker.get(SITE).await.json().await.unwrap();
+    let nothing = json!({"head": null, "private": true, "files": [], "pages": {"state": "off"}});
+    assert_eq!(before, nothing);
+    assert!(broker.github.lock().unwrap().writes.is_empty());
+
+    let (status, reply) = broker.post(SITE, Some(STUDIO), &website(None)).await;
+    assert_eq!(status, 200);
+    let on = json!({"state": "on", "url": "https://ada.github.io/notes/"});
+    assert_eq!(reply, json!({"head": PUBLISHED, "pages": on}));
+    let writes = std::mem::take(&mut broker.github.lock().unwrap().writes);
+    let paths: Vec<_> = writes.iter().map(|(_, path, _)| path.as_str()).collect();
+    assert_eq!(paths, ["git/trees", "git/commits", "git/refs", "pages"]);
+    assert!(writes[0].2.get("base_tree").is_none());
+    assert_eq!(writes[1].2["parents"], json!([]));
+    assert_eq!(writes[2].2["ref"], "refs/heads/gh-pages");
+
+    // The second one starts at the first, keeps the domain, and does not touch the setting.
+    let files = ["site-files/hypomnema.txt", "CNAME", "old/index.html"];
+    broker.github.lock().unwrap().site_files = files.map(String::from).into();
+    let (status, _) = broker
+        .post(SITE, Some(STUDIO), &website(Some(PUBLISHED)))
+        .await;
+    assert_eq!(status, 200);
+    let fake = broker.github.lock().unwrap();
+    let [tree, commit, branch] = &fake.writes[..] else {
+        panic!("{:?}", fake.writes);
+    };
+    let entries = tree.2["tree"].as_array().unwrap();
+    let paths: Vec<_> = entries
+        .iter()
+        .map(|e| e["path"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            "site-files/hypomnema.txt",
+            ".nojekyll",
+            "index.html",
+            "CNAME"
+        ]
+    );
+    assert_eq!(entries[3]["sha"], NEXT);
+    assert_eq!(commit.2["parents"], json!([PUBLISHED]));
+    assert_eq!(
+        (branch.0.as_str(), &branch.2["force"]),
+        ("PATCH", &json!(false))
+    );
+    assert!(fake.commits.is_empty());
+    assert_eq!(fake.head, START);
+}
+
+#[tokio::test]
+async fn a_website_from_elsewhere_or_a_newer_one_is_not_replaced() {
+    let mut broker = Broker::start().await;
+    broker.sign_in().await;
+    let github = broker.github.clone();
+
+    // A branch that someone else made.
+    github.lock().unwrap().site_head = Some(START.into());
+    github.lock().unwrap().site_files = vec!["index.html".into()];
+    assert_eq!(broker.get(SITE).await.status(), 403);
+    assert_eq!(
+        broker
+            .post(SITE, Some(STUDIO), &website(Some(START)))
+            .await
+            .0,
+        403
+    );
+
+    // Pages serves something else.
+    github.lock().unwrap().site_head = None;
+    for pages in [
+        json!({"build_type": "legacy", "source": {"branch": "main", "path": "/docs"}}),
+        json!({"build_type": "workflow", "source": {"branch": "gh-pages", "path": "/"}}),
+    ] {
+        github.lock().unwrap().pages = Some(pages);
+        assert_eq!(broker.post(SITE, Some(STUDIO), &website(None)).await.0, 403);
+    }
+    github.lock().unwrap().pages = None;
+
+    // Not what the author was shown.
+    let (status, body) = broker.post(SITE, Some(STUDIO), &website(Some(NEXT))).await;
+    assert_eq!((status, &body["code"]), (409, &json!("stale")));
+    for path in [
+        ".github/workflows/x.yml",
+        "../x",
+        "CNAME",
+        ".nojekyll",
+        "site-files/hypomnema.txt",
+    ] {
+        let mut bad = website(None);
+        bad["files"][0]["path"] = json!(path);
+        let (status, _) = broker.post(SITE, Some(STUDIO), &bad).await;
+        assert!([400, 403].contains(&status), "{path}");
+    }
+    assert_eq!(
+        broker
+            .post(SITE, Some("https://evil.example"), &website(None))
+            .await
+            .0,
+        403
+    );
+    assert!(github.lock().unwrap().writes.is_empty());
+
+    github.lock().unwrap().site_race = true;
+    let (status, body) = broker.post(SITE, Some(STUDIO), &website(None)).await;
+    assert_eq!((status, &body["currentHead"]), (409, &json!(START)));
+}
+
+#[tokio::test]
+async fn without_permission_for_the_setting_the_website_is_still_stored() {
+    let mut broker = Broker::start().await;
+    broker.sign_in().await;
+    broker.github.lock().unwrap().pages_refused = true;
+    let (status, reply) = broker.post(SITE, Some(STUDIO), &website(None)).await;
+    assert_eq!(
+        (status, &reply["pages"]),
+        (200, &json!({"state": "unknown"}))
+    );
+    assert_eq!(
+        broker.github.lock().unwrap().site_head.as_deref(),
+        Some(PUBLISHED)
+    );
 }
 
 #[tokio::test]

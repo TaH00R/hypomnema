@@ -8,6 +8,9 @@ use crate::{Files, Item, ItemKind, Project, ProjectError, load, project::last_na
 /// Holds style sheets on the website, so no chapter or page may have this address.
 const RESERVED: &str = "site-files";
 
+/// Any other page keeps its own address and title, so that none disappears into the start page.
+const HOME: [&str; 2] = ["home", "index"];
+
 /// What a website contains and where. Private pages, and chapters without public pages, are
 /// left out completely, so whatever is built from this cannot reveal them.
 #[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "document.ts"))]
@@ -17,7 +20,7 @@ pub struct SitePlan {
     pub description: String,
     pub theme: String,
     pub color: String,
-    /// The first public page at the top level. Its text opens the start page.
+    /// The public top-level page with one of [`HOME`] as its slug. Its text opens the start page.
     pub home: Option<SiteEntry>,
     /// Everything else, in reading order.
     pub entries: Vec<SiteEntry>,
@@ -52,7 +55,11 @@ pub fn plan_site(files: &Files) -> Result<SitePlan, ProjectError> {
         urls: BTreeSet::from([RESERVED.to_owned()]),
         problems: Vec::new(),
     };
-    let is_home = |item: &&Item| item.kind == ItemKind::Page && item.public;
+    let is_home = |item: &&Item| {
+        item.kind == ItemKind::Page
+            && item.public
+            && parse_page(&files[&item.path]).is_ok_and(|page| HOME.contains(&page.slug.as_str()))
+    };
     let home = project.children.iter().find(is_home);
     let home = home.map(|item| {
         let mut entry = planner.page(item, "", &color);

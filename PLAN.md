@@ -83,6 +83,7 @@ preferred technology fails its check, change it now.
       absent everywhere; works at a domain root and in a subfolder; accessible in every theme, light and dark.
 - [ ] **P1.10 Publish** (basic part of Phase 5). Put the site on GitHub Pages after a review. *Check:* nothing is
       published without confirmation; a second publish updates the site; the source branch is not touched.
+      *Code done; tick after a real publish from the studio.*
 - [ ] **P1.5 Backup.** Export and import a whole project as a file. *Check:* export → import gives equal content.
 - [ ] **P1.6 Revisions and recovery.** Checkpoints, restore, storage-full handling, migrations. *Check:* kill the app
       mid-edit and recover; a full disk gives a clear message and loses nothing; a v0 fixture migrates.

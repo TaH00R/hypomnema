@@ -107,6 +107,18 @@ fn sections_become_addresses_with_their_own_colors() {
 }
 
 #[test]
+fn only_a_page_named_home_opens_the_website() {
+    let mut files = tutorial();
+    files.insert(
+        "content/home.page.json".into(),
+        page("home", "welcome", "public"),
+    );
+    let plan = plan_site(&files).unwrap();
+    assert_eq!(plan.home, None);
+    assert_eq!(plan.entries[0].url, "welcome");
+}
+
+#[test]
 fn nothing_private_is_in_the_plan() {
     let plan = serde_json::to_string(&plan_site(&tutorial()).unwrap()).unwrap();
     for private in ["secret", "hidden", "Title x", "/x"] {
