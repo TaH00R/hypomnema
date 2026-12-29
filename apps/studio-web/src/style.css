@@ -14,6 +14,9 @@
   --shadow: 0 0.75rem 2.5rem rgb(0 0 0 / 0.18);
   font: 16px/1.5 system-ui, sans-serif;
 }
+/* Rules and not `style` attributes, because builds replace `light-dark()` for older browsers. */
+:root[data-mode="light"] { color-scheme: light; }
+:root[data-mode="dark"] { color-scheme: dark; }
 /* App themes. The samples in the appearance menu use the same rules. */
 [data-look="teal"] {
   --canvas: light-dark(#ffffff, #15181b); --side: light-dark(#f5f7f7, #1b1f22); --hover: light-dark(#e8ecec, #282e32);
@@ -246,7 +249,7 @@ fieldset.themes { max-height: none; padding: 0.25rem; margin: 0 0 0.9rem; border
 .segments label { display: flex; align-items: center; justify-content: center; flex: 1; min-height: 1.65rem; padding: 0 0.6rem; border-radius: 5px; font-size: 0.8125rem; cursor: pointer; }
 .segments label:has(:checked) { background: var(--tint); color: var(--accent); }
 .segments label:has(:focus-visible) { outline: 2px solid var(--accent); }
-.segments input, .looks input, .hidden { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.segments input, .looks input, .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 nav h1 .menu { margin-left: auto; font-weight: 400; }
 .appearance { width: 15rem; padding: 0.5rem; font-size: 0.875rem; }
 .appearance .segments { margin-bottom: 0.75rem; border: 1px solid var(--line); }

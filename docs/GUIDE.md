@@ -1,0 +1,100 @@
+# How HYPOMNEMA works
+
+Write lessons, sort them into chapters, and turn them into a website. Everything happens in the browser and is saved
+there while you type. The course in these pictures is an example, and GitHub is imitated.
+
+- [Write a lesson](#write-a-lesson)
+- [Make a website](#make-a-website)
+- [Save to GitHub and publish](#save-to-github-and-publish)
+- [Go back to an earlier version](#go-back-to-an-earlier-version)
+- [Keep a backup](#keep-a-backup)
+- [Change how the app looks](#change-how-the-app-looks)
+
+## Write a lesson
+
+![Writing a page with formulas, a definition and a list](guide/demo-writing.gif)
+
+1. Press **New page** and give it a name. The button beside it makes a chapter. Chapters can hold other chapters.
+2. Type. In an empty line, type `/` to insert something: a heading, list, checklist, table, code, equation, quote,
+   divider, or a box such as a definition, theorem, proof, example, note, tip or warning.
+3. For a formula inside a sentence, type it between dollar signs: `$x^2$`.
+4. To link to a website or another lesson, select some text and press **Ctrl+K**.
+5. **Preview** shows the page as readers will see it.
+
+| Writing | Preview |
+| --- | --- |
+| ![The editor](guide/editor.png) | ![The preview](guide/preview.png) |
+
+The **⋯** beside a page or chapter renames, moves or deletes it.
+
+## Make a website
+
+![Choosing themes and browsing the website](guide/demo-website.gif)
+
+1. Press **Website** at the bottom left.
+2. Tick the pages you want on it. All others stay private and are not mentioned anywhere on the website.
+3. Choose a theme and a color. A chapter can have its own color and introduction: press **⋯** beside it.
+4. Look around in the preview, as a computer or a phone would show it.
+
+![Choosing the pages of the website](guide/website.png)
+
+Chapters become sections with their own menu. A page named “Home” opens the website.
+
+| Modern | Minimal | Textbook |
+| --- | --- | --- |
+| ![Modern](guide/theme-modern.png) | ![Minimal](guide/theme-minimal.png) | ![Textbook](guide/theme-textbook.png) |
+
+| Technical | Vivid |
+| --- | --- |
+| ![Technical](guide/theme-technical.png) | ![Vivid](guide/theme-vivid.png) |
+
+**Download** gives you the whole website as a ZIP file, which works on any web host or straight from a folder.
+
+## Save to GitHub and publish
+
+![Saving to GitHub and publishing the website](guide/demo-publishing.gif)
+
+1. Press **Save to GitHub** and choose a repository. You see every file that will change before anything is sent.
+   Other files in the repository are not touched.
+2. Press **Website**, then **Publish…**. You see every page that becomes public. Nothing happens until you confirm.
+3. The first time, you may have to turn the website on at GitHub. The app shows you where.
+
+| Before saving | Before publishing |
+| --- | --- |
+| ![The list of files before saving](guide/save-to-github.png) | ![The list of pages before publishing](guide/publish.png) |
+
+To continue on another computer, open the workspace menu there and choose **Open from GitHub**.
+
+> In a **public** repository anyone can read everything you save, including pages that are not on the website. GitHub's
+> free plan offers websites only for public repositories.
+
+## Go back to an earlier version
+
+![Earlier versions of a page](guide/versions.png)
+
+While you write, the page is kept as it was, at most every ten minutes. Open the page's **⋯** menu and choose
+**Earlier versions**. Restoring one keeps the current page as a version too, so you can change your mind.
+
+Deleted pages are in the workspace menu under **Deleted pages**. Earlier versions and deleted pages exist only in this
+browser.
+
+## Keep a backup
+
+![The workspace menu](guide/workspace-menu.png)
+
+The **⋯** beside the workspace's name has **Download backup**, which saves all pages in one file, and **Open backup**,
+which opens it as a new workspace. A browser can lose its data, so save to GitHub or download a backup now and then.
+
+## Change how the app looks
+
+![Dark mode with the Ocean theme](guide/app-themes.png)
+
+The palette at the top has five themes, each light or dark. This is only for you; the website has its own themes.
+
+It works on a phone too:
+
+<img src="guide/phone.png" alt="A lesson on a phone" width="260">
+
+---
+
+`pnpm guide` makes all pictures on this page again from the real app.

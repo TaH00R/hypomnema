@@ -3,10 +3,14 @@
 A local-first studio for writing interactive notes, textbooks and courses, and publishing them as static
 websites. No coding or developer tools required for authors.
 
-**Status: early development.** The web studio can write, preview and save single pages with text,
-headings and equations, and export each one as a web page. A simulation engine exists but has no
-interface yet. There are no workspaces or publishing.
+![Writing a lesson](docs/guide/demo-writing.gif)
 
+**[See how it works, with pictures](docs/GUIDE.md)**
+
+**Status: early development.** The web studio can write lessons with formulas, tables, code and boxes, sort them into
+chapters, save them to GitHub, and publish them as a website. A simulation engine exists but has no interface yet.
+
+- [Guide](docs/GUIDE.md): how to use it
 - [Product scope](HYPOMNEMA_FULL_SCOPE.md): what we are building
 - [Development plan](PLAN.md): order of work and current tasks
 - [Decisions](docs/DECISIONS.md): technical choices and open questions

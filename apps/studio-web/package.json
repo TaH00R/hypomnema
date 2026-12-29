@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc --noEmit",
-    "test": "playwright test"
+    "test": "playwright test",
+    "guide": "playwright test --config playwright.guide.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "6.0.0",

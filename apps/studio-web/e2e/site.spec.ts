@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 import { createServer, type Server } from "node:http";
 import { readFile } from "node:fs/promises";
-import { content, newPage, saved } from "./helpers";
+import { content, newPage, saved, seed } from "./helpers";
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Pages" });
 const preview = (page: Page) => page.frameLocator("iframe");
@@ -43,32 +43,6 @@ const TUTORIAL: Files = {
   "content/models/_module.json": chapter("models", "Models", { color: "orange" }),
   "content/models/regression.page.json": doc("regression", "Regression", "public", [text("r", "Fit a line")]),
 };
-
-/** Puts files into the workspace that the studio opened with. */
-async function seed(page: Page, files: Files) {
-  await page.goto("/");
-  await expect(page.getByText("Write your first page")).toBeVisible();
-  await page.evaluate(
-    (files) =>
-      new Promise<void>((done, fail) => {
-        const request = indexedDB.open("hypomnema");
-        request.onsuccess = () => {
-          const db = request.result;
-          const tx = db.transaction(["workspaces", "files"], "readwrite");
-          tx.objectStore("workspaces").getAllKeys().onsuccess = (event) => {
-            const [workspace] = (event.target as IDBRequest<IDBValidKey[]>).result;
-            for (const [path, source] of Object.entries(files))
-              tx.objectStore("files").put({ workspace, path, source, revision: 1 });
-          };
-          tx.oncomplete = () => (db.close(), done());
-          tx.onerror = () => fail(tx.error);
-        };
-      }),
-    files,
-  );
-  await page.reload();
-  await expect(nav(page).getByRole("button", { name: /^Regression/ })).toBeVisible();
-}
 
 async function downloadSite(page: Page): Promise<Files> {
   const download = page.waitForEvent("download");
@@ -124,6 +98,15 @@ test("a chapter's box puts all its pages on the website", async ({ page }) => {
   await maths.uncheck();
   await expect(page.getByRole("checkbox", { name: "Vectors" })).not.toBeChecked();
   await expect(preview(page).getByRole("link", { name: "Mathematics" })).toHaveCount(0);
+});
+
+test("the preview can be as narrow as a phone", async ({ page }) => {
+  await seed(page, TUTORIAL);
+  await openSite(page);
+  await page.getByTitle("Phone").click();
+  await expect(page.locator("iframe")).toHaveCSS("width", "390px");
+  await page.getByTitle("Computer").click();
+  await expect(page.locator("iframe")).not.toHaveCSS("width", "390px");
 });
 
 test("two quick choices are both kept", async ({ page }) => {
@@ -265,9 +248,9 @@ test("every app theme is readable, and the choice is kept", async ({ page }) => 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Appearance" }).click();
   for (const mode of ["Light", "Dark"]) {
-    await page.getByRole("radio", { name: mode, exact: true }).check({ force: true });
+    await page.getByText(mode, { exact: true }).click();
     for (const look of ["Teal", "Ocean", "Iris", "Paper", "Mono"]) {
-      await page.getByRole("radio", { name: look, exact: true }).check({ force: true });
+      await page.getByText(look, { exact: true }).click();
       const { violations } = await new AxeBuilder({ page }).exclude("iframe").analyze();
       const found = violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html.slice(0, 120))]);
       expect(found, `${look} ${mode}`).toEqual([]);
@@ -275,5 +258,5 @@ test("every app theme is readable, and the choice is kept", async ({ page }) => 
   }
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-look", "mono");
-  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });

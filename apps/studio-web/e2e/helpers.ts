@@ -29,3 +29,28 @@ export async function downloaded(page: Page, button: string) {
 }
 
 export const exported = (page: Page) => downloaded(page, "Export");
+
+/** Puts files into the workspace that the studio opened with. */
+export async function seed(page: Page, files: Record<string, string>) {
+  await page.goto("/");
+  await expect(page.getByText("Write your first page")).toBeVisible();
+  await page.evaluate(
+    (files) =>
+      new Promise<void>((done, fail) => {
+        const request = indexedDB.open("hypomnema");
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction(["workspaces", "files"], "readwrite");
+          tx.objectStore("workspaces").getAllKeys().onsuccess = (event) => {
+            const [workspace] = (event.target as IDBRequest<IDBValidKey[]>).result;
+            for (const [path, source] of Object.entries(files))
+              tx.objectStore("files").put({ workspace, path, source, revision: 1 });
+          };
+          tx.oncomplete = () => (db.close(), done());
+          tx.onerror = () => fail(tx.error);
+        };
+      }),
+    files,
+  );
+  await page.reload();
+}

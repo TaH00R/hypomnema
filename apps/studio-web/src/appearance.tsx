@@ -6,7 +6,7 @@ import { Menu } from "./Menu";
 
 const KEY = "hypomnema-appearance";
 const MODES = [
-  ["light dark", "Automatic"],
+  ["auto", "Automatic"],
   ["light", "Light"],
   ["dark", "Dark"],
 ] as const;
@@ -37,7 +37,7 @@ function read(): Appearance {
 }
 
 function apply({ mode, theme }: Appearance) {
-  document.documentElement.style.colorScheme = mode;
+  document.documentElement.dataset["mode"] = mode;
   document.documentElement.dataset["look"] = theme;
 }
 
