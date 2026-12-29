@@ -207,15 +207,34 @@ test("files the studio cannot read are left alone and never overwritten", async 
   expect(broker.files["course/content/maps.page.json"]).toBe("\0");
 });
 
-test("a repository without a project, or with a broken one, is not opened", async ({ page }) => {
+test("opening a repository without a project offers to start one there", async ({ page }) => {
   const broker = new FakeBroker({ ...CODE });
   await broker.serve(page.context());
   await page.goto("/");
   await page.getByRole("button", { name: "Open from GitHub" }).click();
   await press(page, "Continue");
-  await expect(dialog(page).getByRole("alert")).toContainText("does not hold a HYPOMNEMA project");
+  await expect(dialog(page)).toContainText("no Hypomnema pages yet");
+  await expect(dialog(page).getByLabel("Pages")).toHaveValue("course/content");
+  await press(page, "Create workspace");
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByLabel("Workspace", { exact: true }).locator("option:checked")).toHaveText("notes");
+  // Nothing is sent until the author saves.
+  expect(broker.commits).toHaveLength(1);
+  await newPage(page, "Vectors");
+  await save(page);
+  await expect(dialog(page).getByRole("listitem")).toHaveText([`New: ${PAGE}`, "New: hypomnema.config.json"]);
+  await press(page, "Save to GitHub");
+  await expect(dialog(page)).toContainText("Saved to GitHub.");
+  expect(broker.files).toMatchObject(CODE);
+});
+
+test("a repository with a broken project is not opened", async ({ page }) => {
+  const broker = new FakeBroker({ ...CODE });
+  await broker.serve(page.context());
   const layout = { content: "../..", simulations: "s", assets: "a" };
   broker.push({ "hypomnema.config.json": JSON.stringify({ schemaVersion: 1, id: "w", title: "T", layout }) });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open from GitHub" }).click();
   await press(page, "Continue");
   await expect(dialog(page).getByRole("alert")).toContainText("is not allowed");
   await page.keyboard.press("Escape");

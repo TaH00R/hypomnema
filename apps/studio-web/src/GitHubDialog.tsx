@@ -1,4 +1,5 @@
 import {
+  CONFIG_FILE,
   suggestLayout,
   type Change,
   type Files,
@@ -22,7 +23,7 @@ import {
   type Remote,
   type Repository,
 } from "./github";
-import { applyRemote, editWorkspace, getLink, openRemote, readFiles, setLink } from "./store";
+import { applyRemote, createWorkspace, editWorkspace, getLink, openRemote, readFiles, setLink } from "./store";
 import { diff, merge, type Merge } from "./sync";
 
 type Step =
@@ -39,7 +40,7 @@ const TITLES: Record<Step["at"], string> = {
   loading: "Contacting GitHub…",
   signedOut: "Connect to GitHub",
   failed: "GitHub",
-  pick: "Choose a repository",
+  pick: "GitHub",
   folders: "Choose folders",
   merge: "Get changes from GitHub",
   review: "Save to GitHub",
@@ -132,12 +133,12 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
         const { owner, name } = chosen!;
         const place = { owner, name, branch: branch.trim() };
         const { head, private: isPrivate } = await readHead(place);
-        if (!workspace) {
+        const paths = (await listTree(place, head)).map(({ path }) => path);
+        if (!workspace && paths.includes(CONFIG_FILE)) {
           const remote = await readRemote(place, head);
           await onOpened(await openRemote({ ...place, ...remote }));
           return true;
         }
-        const paths = (await listTree(place, head)).map(({ path }) => path);
         const suggestion = suggestLayout(paths);
         if (suggestion.repository === "project") {
           throw new Error("this repository already holds a project. Use “Open from GitHub” instead");
@@ -150,14 +151,18 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
         return false;
       }
       case "folders": {
-        if (!workspace || !folders) return true;
+        if (!folders) return true;
+        const skipped = step.taken.filter((path) => isInside(folders, path));
+        const link = { ...step.link, skipped };
+        if (!workspace) {
+          await onOpened(await createWorkspace(link.name, folders, link));
+          return true;
+        }
         await editWorkspace(workspace, { type: "setFolders", ...folders });
         await onChanged();
         const mine = await readFiles(workspace);
         const taken = step.taken.find((path) => path in mine);
         if (taken) throw new Error(`the repository already has a file at ${taken}. Choose another folder`);
-        const skipped = step.taken.filter((path) => isInside(folders, path));
-        const link = { ...step.link, skipped };
         await setLink(workspace, link);
         setStep({ at: "review", link, mine, changes: diff({}, mine), isPrivate: step.isPrivate });
         return false;
@@ -206,10 +211,22 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
         )
       : [];
   const nothingToPick = step.at === "pick" && step.repositories.length === 0;
-  const action = step.at === "review" ? "Save to GitHub" : ACTIONS[step.at];
+  const isNew = step.at === "folders" && !workspace;
+  const action = isNew
+    ? "Create workspace"
+    : step.at === "review"
+      ? "Save to GitHub"
+      : ACTIONS[step.at];
+  const title = isNew
+    ? "Start a new workspace here"
+    : step.at === "pick"
+      ? workspace
+        ? "Save to GitHub: choose a repository"
+        : "Open from GitHub: choose a repository"
+      : TITLES[step.at];
   return (
     <Dialog
-      title={TITLES[step.at]}
+      title={title}
       {...(action && !nothingToPick && { action })}
       cancel={step.at === "done" ? "Close" : "Cancel"}
       ready={step.at !== "pick" || (chosen !== undefined && found.includes(chosen))}
@@ -285,6 +302,13 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
       {step.at === "folders" && folders && (
         <>
           {!step.isPrivate && <PublicWarning />}
+          {isNew && (
+            <p>
+              {step.link.name} has no Hypomnema pages yet, so there is nothing to open. You can start a
+              new, empty workspace that saves to it. To save pages you already have, cancel and use “Save
+              to GitHub” in their workspace.
+            </p>
+          )}
           {step.suggestion.repository === "empty" ? (
             <p>This repository is empty, so the standard folders fit well.</p>
           ) : (

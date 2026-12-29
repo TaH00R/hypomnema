@@ -149,11 +149,15 @@ function titleOf(config = "") {
   return "Damaged workspace";
 }
 
-export async function createWorkspace(title: string): Promise<string> {
+export async function createWorkspace(
+  title: string,
+  folders = STANDARD,
+  link?: Link,
+): Promise<string> {
   const id = newId("w");
-  const changes = newProject(id, title, STANDARD);
+  const changes = newProject(id, title, folders);
   await write(async (tx) => {
-    await tx.objectStore("workspaces").put({ id });
+    await tx.objectStore("workspaces").put({ id, ...(link && { link }) });
     await store(tx, id, changes);
   });
   return id;
