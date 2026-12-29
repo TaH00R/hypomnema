@@ -144,7 +144,8 @@ pub fn validate_page(page: &Page) -> Vec<Issue> {
 /// Newest supported version of each block type. Grows into the block registry (PLAN.md, Phase 2).
 fn supported_version(kind: &str) -> Option<u32> {
     match kind {
-        "paragraph" | "heading" | "equation" => Some(1),
+        "paragraph" | "heading" | "equation" | "list" | "code" | "table" | "quote" | "callout"
+        | "divider" => Some(1),
         _ => None,
     }
 }
@@ -194,24 +195,122 @@ fn validate_content(block: &Block, push: &mut impl FnMut(Severity, IssueKind)) {
             require("level", "a number from 2 to 6", valid);
             validate_text(&data["text"], push);
         }
-        "paragraph" => validate_text(&data["text"], push),
+        "paragraph" | "quote" => validate_text(&data["text"], push),
+        "callout" => {
+            let known = data["kind"].as_str().is_some_and(|k| CALLOUTS.contains(&k));
+            require("kind", "a known kind of box", known);
+            let title = data.get("title");
+            require("title", "text", title.is_none_or(|t| t.is_string()));
+            validate_text(&data["text"], push);
+        }
+        "code" => {
+            require("code", "text", data["code"].is_string());
+            let language = data.get("language");
+            require("language", "text", language.is_none_or(|l| l.is_string()));
+        }
+        "list" => validate_list(data, push),
+        "table" => validate_table(data, push),
         _ => {}
+    }
+}
+
+/// What a box can be. The names are part of the format.
+pub const CALLOUTS: [&str; 7] = [
+    "note",
+    "tip",
+    "warning",
+    "definition",
+    "theorem",
+    "proof",
+    "example",
+];
+
+fn validate_list(list: &Value, push: &mut impl FnMut(Severity, IssueKind)) {
+    let mut require = |field, expected, valid: bool| {
+        if !valid {
+            push(Severity::Error, IssueKind::InvalidField { field, expected });
+        }
+    };
+    let style = list["style"].as_str().unwrap_or_default();
+    let known = ["bullet", "number", "check"].contains(&style);
+    require("style", "\"bullet\", \"number\" or \"check\"", known);
+    let start = list.get("start");
+    require("start", "a whole number", start.is_none_or(|s| s.is_u64()));
+    let items = list["items"].as_array();
+    require("items", "a list", items.is_some());
+    for item in items.into_iter().flatten() {
+        let checked = item.get("checked").is_none_or(|c| c.is_boolean());
+        if !checked {
+            let (field, expected) = ("checked", "true or false");
+            push(Severity::Error, IssueKind::InvalidField { field, expected });
+        }
+        validate_text(&item["text"], push);
+        if let Some(inner) = item.get("list") {
+            validate_list(inner, push);
+        }
+    }
+}
+
+fn validate_table(table: &Value, push: &mut impl FnMut(Severity, IssueKind)) {
+    let mut require = |field, expected, valid: bool| {
+        if !valid {
+            push(Severity::Error, IssueKind::InvalidField { field, expected });
+        }
+    };
+    require("header", "true or false", table["header"].is_boolean());
+    let rows: Option<Vec<&Vec<Value>>> = table["rows"]
+        .as_array()
+        .and_then(|rows| rows.iter().map(Value::as_array).collect());
+    let rows = rows.unwrap_or_default();
+    let width = rows.first().map_or(0, |row| row.len());
+    let even = width > 0 && rows.iter().all(|row| row.len() == width);
+    require("rows", "a list of rows with the same number of cells", even);
+    let align = table.get("align").is_none_or(|align| {
+        let known = |a: &Value| a.is_null() || ["left", "center", "right"].iter().any(|k| a == k);
+        align.as_array().is_some_and(|all| all.iter().all(known))
+    });
+    require(
+        "align",
+        "a list of \"left\", \"center\", \"right\" or null",
+        align,
+    );
+    for cell in rows.into_iter().flatten() {
+        validate_text(cell, push);
+    }
+}
+
+/// Where a link may lead: the web, an e-mail address, or `page:` and the ID of a page in the
+/// same project. Everything else, such as `javascript:`, is refused.
+pub fn is_valid_link(href: &str) -> bool {
+    if href.contains(|c: char| c.is_control() || c.is_whitespace()) {
+        return false;
+    }
+    match href.split_once(':') {
+        Some(("page", id)) => is_valid_id(id),
+        Some((scheme, rest)) => {
+            let scheme = scheme.to_ascii_lowercase();
+            let web = scheme == "http" || scheme == "https";
+            web && rest.len() > 2 && rest.starts_with("//")
+                || scheme == "mailto" && !rest.is_empty()
+        }
+        None => false,
     }
 }
 
 /// Styles a run of text can have. See D8 in `docs/DECISIONS.md`.
 /// The text of a `math` run is LaTeX.
-const MARKS: [&str; 5] = ["bold", "code", "italic", "math", "strike"];
+const MARKS: [&str; 6] = ["bold", "code", "italic", "link", "math", "strike"];
 
 fn validate_text(text: &Value, push: &mut impl FnMut(Severity, IssueKind)) {
-    let marks = |run: &Value| match run.get("marks") {
-        None => Some(Vec::new()),
-        Some(marks) => marks
-            .as_array()?
-            .iter()
-            .map(|mark| mark["type"].as_str().map(str::to_owned))
-            .collect(),
-    };
+    fn marks(run: &Value) -> Option<Vec<(String, &Value)>> {
+        let Some(marks) = run.get("marks") else {
+            return Some(Vec::new());
+        };
+        let marks = marks.as_array()?.iter();
+        marks
+            .map(|mark| Some((mark["type"].as_str()?.to_owned(), &mark["href"])))
+            .collect()
+    }
     let runs: Option<Vec<_>> = text.as_array().and_then(|runs| {
         runs.iter()
             .map(|run| marks(run).filter(|_| run["text"].is_string()))
@@ -222,7 +321,11 @@ fn validate_text(text: &Value, push: &mut impl FnMut(Severity, IssueKind)) {
         push(Severity::Error, IssueKind::InvalidField { field, expected });
         return;
     };
-    for mark in runs.into_iter().flatten() {
+    for (mark, href) in runs.into_iter().flatten() {
+        if mark == "link" && !href.as_str().is_some_and(is_valid_link) {
+            let (field, expected) = ("href", "a web address, an e-mail address or a page");
+            push(Severity::Error, IssueKind::InvalidField { field, expected });
+        }
         if !MARKS.contains(&mark.as_str()) {
             push(Severity::Warning, IssueKind::UnknownMark { mark });
         }

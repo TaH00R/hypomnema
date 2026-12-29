@@ -147,7 +147,42 @@ input.title { width: 100%; padding: 0; border: 0; border-radius: 0; background: 
 .title:focus-visible { outline: none; }
 .tiptap { outline: none; overflow-wrap: anywhere; }
 .tiptap code { padding: 0.1em 0.3em; border-radius: 4px; background: var(--hover); font-size: 0.9em; }
-.tiptap > p:only-child:has(> br:only-child)::before { content: "Start writing…"; float: left; height: 0; color: var(--muted); pointer-events: none; }
+.tiptap > p:only-child:has(> br:only-child)::before { content: "Start writing, or type / to insert something…"; float: left; height: 0; color: var(--muted); pointer-events: none; }
+.tiptap :is(ul, ol) { margin: 1rem 0; padding-left: 1.6rem; }
+.tiptap li > :is(ul, ol) { margin: 0.25rem 0; }
+.tiptap li { margin: 0.25rem 0; }
+.tiptap li p { margin: 0; }
+.tiptap ul[data-type="taskList"] { padding-left: 0; list-style: none; }
+.tiptap ul[data-type="taskList"] ul[data-type="taskList"] { padding-left: 1.5rem; }
+.tiptap [data-type="taskList"] > li { display: flex; gap: 0.6rem; }
+.tiptap [data-type="taskList"] > li > div { flex: 1; min-width: 0; }
+.tiptap a { color: var(--accent); }
+.tiptap blockquote { margin: 1.25rem 0; padding: 0.1rem 0 0.1rem 1.1rem; border-left: 3px solid var(--line); font-style: italic; }
+.tiptap hr { margin: 1.25rem 0; padding: 0.75rem 0; border: 0; background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+.tiptap hr.ProseMirror-selectednode { background-color: var(--tint); }
+.tiptap .tableWrapper { margin: 1.25rem 0; overflow-x: auto; }
+.tiptap table { border-collapse: collapse; }
+.tiptap :is(th, td) { position: relative; min-width: 5rem; padding: 0.4rem 0.8rem; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.tiptap th { background: var(--side); }
+.tiptap :is(th, td) p { margin: 0; }
+.tiptap .selectedCell { background: var(--tint); }
+.block.code { padding: 0; overflow: hidden; background: var(--side); }
+.code input { width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font-size: 0.8125rem; }
+.code :focus-visible { outline-offset: -2px; }
+.code pre { margin: 0; padding: 0.85rem 1rem; overflow-x: auto; font: 0.9rem/1.55 ui-monospace, monospace; }
+.tiptap .code pre code { padding: 0; background: none; font: inherit; }
+.tiptap .hyp-callout { --hyp-canvas: var(--canvas); }
+.callout-head { display: flex; gap: 0.25rem; margin: -0.25rem 0 0.25rem -0.4rem; }
+.tiptap .callout-head > * { min-height: 1.75rem; padding: 0 0.4rem; background: none; }
+.callout-head select { color: var(--tone); font-weight: 700; }
+.callout-head option { background: var(--canvas); color: var(--text); }
+.tiptap .callout-head input { flex: 1; min-width: 0; border-color: transparent; }
+.tiptap .callout-head input:is(:hover, :focus) { border-color: var(--line); }
+.table-tools { display: flex; flex-wrap: wrap; width: 100%; border-top: 1px solid var(--line); }
+.toolbar .menu-items { max-height: 60vh; overflow-y: auto; }
+.slash { position: fixed; right: auto; max-height: 17rem; overflow-y: auto; }
+.slash [role="option"] { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.6rem; border-radius: 6px; font-size: 0.875rem; cursor: pointer; }
+.slash [aria-selected="true"] { background: var(--tint); }
 .block { margin: 1.25rem 0; padding: 0.75rem; border: 1px solid var(--line); border-radius: 8px; }
 .block:focus-within, .ProseMirror-selectednode .block { border-color: var(--accent); }
 .equation { padding: 0; overflow: hidden; }

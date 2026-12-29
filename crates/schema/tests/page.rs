@@ -1,9 +1,11 @@
 use hypomnema_schema::{
-    IssueKind, Page, Severity, Status, Visibility, parse_page, to_canonical_json, validate_page,
+    IssueKind, Page, Severity, Status, Visibility, is_valid_link, parse_page, to_canonical_json,
+    validate_page,
 };
 use serde_json::json;
 
 const LINEAR_MODEL: &str = include_str!("../../../tests/fixtures/pages/linear-model.page.json");
+const ALL_BLOCKS: &str = include_str!("../../../tests/fixtures/pages/all-blocks.page.json");
 const UNKNOWN_BLOCK: &str = include_str!("../../../tests/fixtures/pages/unknown-block.page.json");
 
 fn page_with_blocks(blocks: serde_json::Value) -> Page {
@@ -19,7 +21,7 @@ fn issue_kinds(page: &Page) -> Vec<IssueKind> {
 
 #[test]
 fn canonical_fixtures_round_trip_byte_for_byte() {
-    for source in [LINEAR_MODEL, UNKNOWN_BLOCK] {
+    for source in [LINEAR_MODEL, ALL_BLOCKS, UNKNOWN_BLOCK] {
         let page = parse_page(source).unwrap();
         assert_eq!(to_canonical_json(&page).unwrap(), source);
     }
@@ -80,6 +82,7 @@ fn unknown_visibility_and_status_are_kept_and_never_public() {
 #[test]
 fn valid_page_has_no_issues() {
     assert_eq!(validate_page(&parse_page(LINEAR_MODEL).unwrap()), []);
+    assert_eq!(validate_page(&parse_page(ALL_BLOCKS).unwrap()), []);
 }
 
 #[test]
@@ -168,5 +171,74 @@ fn slugs_allow_unicode_but_not_separators() {
     ] {
         page.slug = slug.into();
         assert_eq!(validate_page(&page).is_empty(), valid, "slug {slug:?}");
+    }
+}
+
+#[test]
+fn links_lead_only_to_the_web_mail_or_a_page() {
+    for good in [
+        "https://a.b/c?d#e",
+        "HTTP://a.b",
+        "mailto:a@b.c",
+        "page:p_1",
+    ] {
+        assert!(is_valid_link(good), "{good}");
+    }
+    for bad in [
+        "",
+        "a.b",
+        "javascript:alert(1)",
+        "java\nscript:alert(1)",
+        " https://a.b",
+        "data:text/html,x",
+        "https:a.b",
+        "https://",
+        "page:",
+        "page:../x",
+        "file:///etc",
+        "//a.b",
+        "mailto:",
+    ] {
+        assert!(!is_valid_link(bad), "{bad:?}");
+    }
+}
+
+#[test]
+fn malformed_lists_tables_and_boxes_are_reported() {
+    let text = json!([{"text": "x"}]);
+    let link = json!([{"text": "x", "marks": [{"type": "link", "href": "javascript:1"}]}]);
+    for (kind, data, field) in [
+        ("list", json!({"style": "round", "items": []}), "style"),
+        ("list", json!({"style": "bullet"}), "items"),
+        (
+            "list",
+            json!({"style": "check", "items": [{"text": text, "checked": 1}]}),
+            "checked",
+        ),
+        (
+            "list",
+            json!({"style": "bullet", "items": [{"text": text, "list": {"style": "bullet"}}]}),
+            "items",
+        ),
+        (
+            "table",
+            json!({"header": true, "rows": [[text], [text, text]]}),
+            "rows",
+        ),
+        ("table", json!({"header": true, "rows": []}), "rows"),
+        (
+            "table",
+            json!({"header": true, "rows": [[text]], "align": ["up"]}),
+            "align",
+        ),
+        ("table", json!({"header": true, "rows": [[link]]}), "href"),
+        ("callout", json!({"kind": "shout", "text": text}), "kind"),
+        ("code", json!({"language": "c"}), "code"),
+        ("quote", json!({}), "text"),
+    ] {
+        let page = page_with_blocks(json!([{"id": "b", "type": kind, "version": 1, "data": data}]));
+        let kinds = issue_kinds(&page);
+        let found = matches!(kinds[..], [IssueKind::InvalidField { field: f, .. }] if f == field);
+        assert!(found, "{kind} {field}: {kinds:?}");
     }
 }

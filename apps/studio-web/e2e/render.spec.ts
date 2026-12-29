@@ -7,7 +7,7 @@ const loadRenderer = () =>
     typeof import("@hypomnema/renderer/document")
   >;
 
-const FIXTURES = ["linear-model", "rich-text", "unknown-block", "hostile-text", "inline-math"];
+const FIXTURES = ["all-blocks", "linear-model", "rich-text", "unknown-block", "hostile-text", "inline-math"];
 
 for (const name of FIXTURES) {
   test(`${name}: preview, browser export and Node agree, without JavaScript`, async ({

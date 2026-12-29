@@ -218,6 +218,20 @@ Pages serves. Checked against GitHub's REST docs for Git trees, commits, refs an
 - **A full disk stops saving and says so.** Nothing is deleted to make room; the author can erase the history. The
   tests imitate the browser's error, because Chromium ignores a reduced quota in test windows.
 
+### D20. Lists, code, tables, quotes, boxes and links (2026-12-29)
+All are blocks of version 1; none changes an earlier one.
+
+- **One text per list item and table cell.** An item may also hold one inner list. This keeps the format small and
+  lets the editor show every valid block exactly. Joined cells are taken apart when pasted.
+- **`callout`** is a box of a fixed kind: note, tip, warning, definition, theorem, proof or example. Names, not
+  styles, so themes and later numbering can treat them properly.
+- **A `link` style has one `href`:** `http`, `https`, `mailto`, or `page:` and a page's ID. The same rule is in Rust
+  and in the renderer, which shows the text alone for anything else.
+- **Links between pages use the ID,** so they survive moving and renaming. On the website a link to a page that is not
+  public is shown as plain text and reveals nothing.
+- **A block with inner details we do not know is not opened for editing.** The editor rebuilds items and cells, so it
+  could not keep them.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

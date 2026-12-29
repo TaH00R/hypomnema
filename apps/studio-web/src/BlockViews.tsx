@@ -1,5 +1,5 @@
-import { renderEquation } from "@hypomnema/renderer";
-import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
+import { CALLOUTS, renderEquation } from "@hypomnema/renderer";
+import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useEffect, useId, useMemo, useRef } from "react";
 
 export function EquationView({ node, editor, updateAttributes }: NodeViewProps) {
@@ -58,6 +58,55 @@ export function OpaqueView({ node }: NodeViewProps) {
     <NodeViewWrapper className="block opaque" contentEditable={false}>
       <strong>“{node.attrs["kind"]}” block</strong>
       <p>This version cannot edit this block. It is kept exactly as it is.</p>
+    </NodeViewWrapper>
+  );
+}
+
+export function CodeView({ node, editor, updateAttributes }: NodeViewProps) {
+  return (
+    <NodeViewWrapper className="block code">
+      <input
+        contentEditable={false}
+        aria-label="Programming language"
+        placeholder="Language (optional)"
+        readOnly={!editor.isEditable}
+        value={(node.attrs["language"] as string | null) ?? ""}
+        onChange={(event) => updateAttributes({ language: event.target.value })}
+      />
+      <pre spellCheck={false}>
+        <NodeViewContent<"code"> as="code" />
+      </pre>
+    </NodeViewWrapper>
+  );
+}
+
+export function CalloutView({ node, editor, updateAttributes }: NodeViewProps) {
+  const { kind, title } = node.attrs as { kind: string; title: string };
+  return (
+    <NodeViewWrapper className="hyp-callout" data-kind={kind}>
+      <div className="callout-head" contentEditable={false}>
+        <select
+          className="quiet"
+          aria-label="Kind of box"
+          disabled={!editor.isEditable}
+          value={kind}
+          onChange={(event) => updateAttributes({ kind: event.target.value })}
+        >
+          {Object.entries(CALLOUTS).map(([kind, name]) => (
+            <option key={kind} value={kind}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <input
+          aria-label="Title of the box"
+          placeholder="Title (optional)"
+          readOnly={!editor.isEditable}
+          value={title}
+          onChange={(event) => updateAttributes({ title: event.target.value })}
+        />
+      </div>
+      <NodeViewContent />
     </NodeViewWrapper>
   );
 }

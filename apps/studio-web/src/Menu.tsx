@@ -7,10 +7,12 @@ interface Props {
   children: ReactNode;
   /** Stays open while choosing. */
   stay?: boolean;
+  /** Shows the label beside the icon. */
+  text?: boolean;
 }
 
 /** A button that shows more buttons below it. */
-export function Menu({ label, icon, children, stay = false }: Props) {
+export function Menu({ label, icon, children, stay = false, text = false }: Props) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -42,7 +44,7 @@ export function Menu({ label, icon, children, stay = false }: Props) {
     >
       <button
         ref={button}
-        className="quiet icon"
+        className={text ? "quiet" : "quiet icon"}
         aria-label={label}
         title={label}
         aria-expanded={open}
@@ -50,6 +52,7 @@ export function Menu({ label, icon, children, stay = false }: Props) {
         onClick={() => setOpen(!open)}
       >
         {icon}
+        {text && ` ${label}`}
       </button>
       {open && (
         <div

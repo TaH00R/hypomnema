@@ -33,3 +33,50 @@ body { margin: 0; }
   border: 1px dashed light-dark(#8a8a83, #77776f);
   border-radius: 8px;
 }
+.hyp-page :is(ul, ol) { margin: 1rem 0; padding-left: 1.6rem; }
+.hyp-page ul { list-style: disc; }
+.hyp-page li { margin: 0.25rem 0; }
+.hyp-page li > :is(ul, ol) { margin: 0.25rem 0; }
+.hyp-page .hyp-check { list-style: none; padding-left: 0.25rem; }
+.hyp-page pre {
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: light-dark(#f4f5f4, #22262a);
+  font: 0.9rem/1.55 ui-monospace, monospace;
+}
+.hyp-page pre code { padding: 0; background: none; font: inherit; }
+.hyp-page hr { margin: 2rem 0; border: 0; border-top: 1px solid light-dark(#d3d8d8, #3d4549); }
+.hyp-page blockquote {
+  margin: 1.25rem 0;
+  padding: 0.1rem 0 0.1rem 1.1rem;
+  border-left: 3px solid light-dark(#b9c2c2, #566064);
+  font-style: italic;
+}
+.hyp-table { margin: 1.25rem 0; overflow-x: auto; }
+.hyp-table table { border-collapse: collapse; }
+.hyp-table :is(th, td) {
+  min-width: 3rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid light-dark(#d3d8d8, #3d4549);
+  text-align: left;
+  vertical-align: top;
+}
+.hyp-table [data-align="center"] { text-align: center; }
+.hyp-table [data-align="right"] { text-align: right; }
+.hyp-table th { background: light-dark(#f4f5f4, #22262a); }
+.hyp-callout {
+  --tone: light-dark(#0b5d8a, #83c5ec);
+  margin: 1.25rem 0;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--tone) 9%, var(--hyp-canvas, Canvas));
+}
+.hyp-callout > p { margin: 0; }
+.hyp-callout > p + p { margin-top: 0.25rem; }
+.hyp-callout > p:first-child > strong { color: var(--tone); }
+.hyp-callout[data-kind="tip"] { --tone: light-dark(#1c6a2c, #8bd394); }
+.hyp-callout[data-kind="warning"] { --tone: light-dark(#8c4300, #f3b36d); }
+.hyp-callout:is([data-kind="definition"], [data-kind="theorem"]) { --tone: light-dark(#5f39a8, #c4abff); }
+.hyp-callout:is([data-kind="proof"], [data-kind="example"]) { --tone: light-dark(#4b5560, #b6bfc8); }
+.hyp-page a { color: var(--accent, light-dark(#0b655f, #6accc0)); }

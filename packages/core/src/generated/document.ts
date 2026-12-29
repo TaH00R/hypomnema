@@ -42,6 +42,10 @@ export type Repository = "empty" | "project" | "existing";
 
 export type SiteEntry = { kind: ItemKind, title: string, 
 /**
+ * The page's or chapter's ID, which links name.
+ */
+id: string | null, 
+/**
  * The page's file or the chapter's folder.
  */
 path: string, 

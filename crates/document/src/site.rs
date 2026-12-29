@@ -33,6 +33,8 @@ pub struct SitePlan {
 pub struct SiteEntry {
     pub kind: ItemKind,
     pub title: String,
+    /// The page's or chapter's ID, which links name.
+    pub id: Option<String>,
     /// The page's file or the chapter's folder.
     pub path: String,
     /// Folder on the website, such as `mathematics/vectors`. Empty for the start page.
@@ -117,6 +119,7 @@ impl Planner<'_> {
                     }
                     let entry = SiteEntry {
                         kind: ItemKind::Module,
+                        id: item.id.clone(),
                         title: item.title.clone(),
                         path: item.path.clone(),
                         url,
@@ -146,6 +149,7 @@ impl Planner<'_> {
         }
         SiteEntry {
             kind: ItemKind::Page,
+            id: item.id.clone(),
             title: item.title.clone(),
             path: item.path.clone(),
             url: join(parent, &page.slug),

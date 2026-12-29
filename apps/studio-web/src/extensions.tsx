@@ -1,11 +1,39 @@
-import { Extension, InputRule, Node, PasteRule, mergeAttributes } from "@tiptap/core";
+import {
+  Extension,
+  InputRule,
+  Node,
+  PasteRule,
+  mergeAttributes,
+  textblockTypeInputRule,
+} from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
 import { ReactNodeViewRenderer } from "@tiptap/react";
+import { ListItem, TaskItem, TaskList } from "@tiptap/extension-list";
+import Link from "@tiptap/extension-link";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import CodeBlock from "@tiptap/extension-code-block";
+import { isValidLink, type Callout as CalloutKind } from "@hypomnema/renderer";
 import StarterKit from "@tiptap/starter-kit";
 import { blockToNode, isBlockSource } from "./blocks";
-import { EquationView, OpaqueView } from "./BlockViews";
+import { CalloutView, CodeView, EquationView, OpaqueView } from "./BlockViews";
 import { InlineMathView } from "./InlineMathView";
 import { newId } from "./ids";
+
+/** All nodes that can be at the top level. */
+const BLOCKS = [
+  "paragraph",
+  "heading",
+  "bulletList",
+  "orderedList",
+  "taskList",
+  "quote",
+  "callout",
+  "codeBlock",
+  "table",
+  "horizontalRule",
+  "equation",
+  "opaque",
+];
 
 /** Gives every top-level block an ID and its original source, and keeps IDs unique. */
 const BlockIdentity = Extension.create({
@@ -32,7 +60,7 @@ const BlockIdentity = Extension.create({
         },
       },
     });
-    return ["paragraph", "heading", "equation", "opaque"].map(sourceFor);
+    return BLOCKS.map(sourceFor);
   },
   addProseMirrorPlugins() {
     return [
@@ -182,20 +210,82 @@ const Opaque = Node.create({
   addNodeView: () => ReactNodeViewRenderer(OpaqueView),
 });
 
+// Our format has one text in each list item and table cell, so the editor allows no more.
+const ITEM = "paragraph (bulletList | orderedList | taskList)?";
+
+const Quote = Node.create({
+  name: "quote",
+  group: "block",
+  content: "inline*",
+  defining: true,
+  parseHTML: () => [{ tag: "blockquote" }],
+  renderHTML: ({ HTMLAttributes }) => ["blockquote", HTMLAttributes, 0],
+  addInputRules() {
+    return [textblockTypeInputRule({ find: /^>\s$/, type: this.type })];
+  },
+});
+
+const Callout = Node.create({
+  name: "callout",
+  group: "block",
+  content: "inline*",
+  defining: true,
+  addAttributes() {
+    const attribute = (name: string, fallback: string) => ({
+      default: fallback,
+      parseHTML: (e: HTMLElement) => e.getAttribute(name) ?? fallback,
+      renderHTML: (attrs: Record<string, unknown>) => ({ [name]: attrs[name.slice(5)] }),
+    });
+    return {
+      kind: attribute("data-kind", "note" satisfies CalloutKind),
+      title: attribute("data-title", ""),
+    };
+  },
+  parseHTML: () => [{ tag: "aside[data-kind]" }],
+  renderHTML: ({ HTMLAttributes }) => ["aside", HTMLAttributes, 0],
+  addNodeView: () => ReactNodeViewRenderer(CalloutView),
+});
+
+/** Joined cells are not in our format; pasted ones are taken apart. */
+const noSpans = { colspan: { default: 1, parseHTML: () => 1 }, rowspan: { default: 1, parseHTML: () => 1 } };
+
 export const extensions = [
   StarterKit.configure({
     heading: { levels: [2, 3, 4, 5, 6] },
+    // Replaced below.
     blockquote: false,
-    bulletList: false,
     codeBlock: false,
-    horizontalRule: false,
-    link: false,
     listItem: false,
-    listKeymap: false,
-    orderedList: false,
+    link: false,
     trailingNode: false,
     underline: false,
   }),
+  ListItem.extend({ content: ITEM }),
+  // Text typed right after a link is not part of it.
+  Link.extend({ inclusive: false }).configure({
+    openOnClick: false,
+    isAllowedUri: (href) => isValidLink(href),
+    HTMLAttributes: { target: null, rel: null },
+  }),
+  TaskList,
+  TaskItem.extend({ content: ITEM }).configure({ nested: true }),
+  Table.configure({ renderWrapper: true }),
+  TableRow,
+  TableCell.extend({
+    content: "paragraph",
+    addAttributes() {
+      return { ...this.parent?.(), ...noSpans };
+    },
+  }),
+  TableHeader.extend({
+    content: "paragraph",
+    addAttributes() {
+      return { ...this.parent?.(), ...noSpans };
+    },
+  }),
+  CodeBlock.extend({ addNodeView: () => ReactNodeViewRenderer(CodeView) }),
+  Quote,
+  Callout,
   BlockIdentity,
   BlockClipboard,
   Equation,

@@ -47,7 +47,7 @@ import {
   saveFile,
 } from "./store";
 import { diff } from "./sync";
-import { findItem, parentOf } from "./tree";
+import { findItem, flatten, parentOf } from "./tree";
 
 /** Loaded on demand: writing does not need the website's fonts and HTML renderer. */
 const SiteView = lazy(async () => ({ default: (await import("./SiteView")).SiteView }));
@@ -293,6 +293,9 @@ export function App() {
     </ul>
   );
 
+  const pages = flatten(project?.children ?? []).flatMap(({ item: { kind, id, title } }) =>
+    kind === "page" && id ? [{ id, title }] : [],
+  );
   const openFromGitHub = () => leaveTo(async () => openDialog({ kind: "openFromGitHub" }));
   const parent = project && currentPath ? parentOf(project, currentPath) : null;
   const chapter = project && parent && findItem(project, (item) => item.path === parent)?.title;
@@ -499,6 +502,7 @@ export function App() {
             onReady={(save) => (flush.current = save)}
             onHistory={() => leaveTo(async () => openDialog({ kind: "history", page: current.page }))}
             lead={lead}
+            pages={pages}
             onSaved={(renamed) => {
               if (renamed || remote) {
                 void refresh(workspace).catch((error) => setError(errorText(error)));

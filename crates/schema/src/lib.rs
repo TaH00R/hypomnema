@@ -12,7 +12,9 @@ pub use canonical::to_canonical_json;
 pub use edit::{BlockEdit, PageParts, join_page, split_page};
 pub use model::{Block, Page, Status, Visibility};
 pub use project::{COLORS, Layout, Module, ProjectConfig, Site, THEMES, is_safe_path};
-pub use validate::{Issue, IssueKind, Severity, is_valid_id, is_valid_slug, validate_page};
+pub use validate::{
+    Issue, IssueKind, Severity, is_valid_id, is_valid_link, is_valid_slug, validate_page,
+};
 
 /// Newest page format this engine understands.
 pub const PAGE_SCHEMA_VERSION: u32 = 1;

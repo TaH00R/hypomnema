@@ -1,25 +1,17 @@
 import { joinPage, parsePage, splitPage, validatePage, type Page } from "@hypomnema/core";
 import { PageView } from "@hypomnema/renderer";
 import type { Node } from "@tiptap/pm/model";
-import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
+import { EditorContent, useEditor } from "@tiptap/react";
 import {
-  Bold,
   Check,
-  Code,
   CodeXml,
   Ellipsis,
   Eye,
   FileDown,
   History,
-  Italic,
-  Radical,
   LoaderCircle,
   Lock,
-  Redo2,
-  Sigma,
-  Strikethrough,
   TriangleAlert,
-  Undo2,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Autosave, errorText, type SaveStatus } from "./autosave";
@@ -29,6 +21,7 @@ import { extensions } from "./extensions";
 import { newId } from "./ids";
 import { Menu } from "./Menu";
 import { saveFile, type StoredFile } from "./store";
+import { SlashMenu, Toolbar, type LinkTarget } from "./Toolbar";
 import { buildWebPage } from "./webPage";
 
 export interface OpenPage extends StoredFile {
@@ -45,9 +38,10 @@ interface Props {
   /** Receives a function that saves pending work; call it before leaving the page. */
   onReady: (flush: () => Promise<boolean>) => void;
   onHistory: () => void;
+  pages: LinkTarget[];
 }
 
-export function PageEditor({ stored, lead, onSaved, onReady, onHistory }: Props) {
+export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages }: Props) {
   const parts = useMemo(() => splitPage(stored.source), []);
   const [title, setTitle] = useState(stored.title);
   const [source, setSource] = useState(stored.source);
@@ -186,7 +180,7 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory }: Props)
           </button>
         </Menu>
       </div>
-      {!preview && <Toolbar editor={editor} disabled={readOnly} />}
+      {!preview && <Toolbar editor={editor} disabled={readOnly} pages={pages} />}
       {issues.length > 0 && (
         <details className="issues">
           <summary>
@@ -223,104 +217,8 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory }: Props)
           }}
         />
         <EditorContent editor={editor} />
+        <SlashMenu editor={editor} />
       </article>
     </main>
-  );
-}
-
-const STYLES = [
-  ["bold", "Bold", Bold, "Ctrl+B"],
-  ["italic", "Italic", Italic, "Ctrl+I"],
-  ["strike", "Strikethrough", Strikethrough, "Ctrl+Shift+S"],
-  ["code", "Code", Code, "Ctrl+E"],
-] as const;
-
-function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
-  const active = useEditorState({
-    editor,
-    selector: ({ editor }) => ({
-      marks: STYLES.map(([mark]) => editor.isActive(mark)),
-      level: editor.isActive("heading") ? (editor.getAttributes("heading")["level"] as number) : 0,
-      canUndo: editor.can().undo(),
-      canRedo: editor.can().redo(),
-    }),
-  });
-
-  const setBlockType = (level: number) => {
-    const chain = editor.chain().focus();
-    (level ? chain.setNode("heading", { level }) : chain.setNode("paragraph")).run();
-  };
-  const insertEquation = () => {
-    // Leave somewhere to keep typing when the equation would end the page.
-    const { $to } = editor.state.selection;
-    const atEnd = $to.index(0) >= editor.state.doc.childCount - 1;
-    const equation = { type: "equation" };
-    // No `.focus()` here: the new equation's own input takes it.
-    editor.commands.insertContent(atEnd ? [equation, { type: "paragraph" }] : equation);
-  };
-
-  return (
-    <div role="group" aria-label="Formatting" className="toolbar">
-      <button
-        className="quiet icon"
-        aria-label="Undo"
-        title="Undo (Ctrl+Z)"
-        disabled={disabled || !active.canUndo}
-        onClick={() => editor.chain().focus().undo().run()}
-      >
-        <Undo2 aria-hidden />
-      </button>
-      <button
-        className="quiet icon"
-        aria-label="Redo"
-        title="Redo (Ctrl+Shift+Z)"
-        disabled={disabled || !active.canRedo}
-        onClick={() => editor.chain().focus().redo().run()}
-      >
-        <Redo2 aria-hidden />
-      </button>
-      <hr />
-      <select
-        className="quiet"
-        aria-label="Block type"
-        disabled={disabled}
-        value={active.level}
-        onChange={(event) => setBlockType(Number(event.target.value))}
-      >
-        <option value={0}>Paragraph</option>
-        {[2, 3, 4, 5, 6].map((level) => (
-          <option key={level} value={level}>
-            Heading {level - 1}
-          </option>
-        ))}
-      </select>
-      <hr />
-      {STYLES.map(([mark, name, Icon, keys], index) => (
-        <button
-          key={mark}
-          className="quiet icon"
-          aria-label={name}
-          title={`${name} (${keys})`}
-          disabled={disabled}
-          aria-pressed={active.marks[index]}
-          onClick={() => editor.chain().focus().toggleMark(mark).run()}
-        >
-          <Icon aria-hidden />
-        </button>
-      ))}
-      <hr />
-      <button
-        className="quiet"
-        aria-label="Insert formula in the text"
-        title="Formula inside a sentence (Ctrl+M, or type $x^2$)"
-        disabled={disabled}
-        onClick={() => editor.commands.insertContent({ type: "inlineMath" })}
-      >
-        <Radical aria-hidden /> Formula
-      </button>
-      <button className="quiet" title="Formula on its own line" aria-label="Insert equation" disabled={disabled} onClick={insertEquation}>
-        <Sigma aria-hidden /> Equation
-      </button>
-    </div>
   );
 }

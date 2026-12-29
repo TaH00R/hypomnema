@@ -1,17 +1,29 @@
 import type { Block, JsonValue, Page } from "@hypomnema/core";
 import { Fragment, type ReactNode } from "react";
 import { renderEquation } from "./equation";
+import { isValidLink } from "./links";
 
 // Preview and published pages both come from here, so nothing in this file may depend on
 // where it runs: no effects, no browser APIs, no clock or random values.
 
-/** A page as readers see it. `titled` is false where the title is already shown above. */
-export function PageView({ page, titled = true }: { page: Page; titled?: boolean }) {
+/** The address of the page with this ID, or `undefined` if readers cannot open it. */
+export type FindPage = (id: string) => string | undefined;
+
+interface Props {
+  page: Page;
+  /** `false` where the title is already shown above. */
+  titled?: boolean;
+  /** Without it, links to other pages are shown as plain text. */
+  findPage?: FindPage;
+}
+
+/** A page as readers see it. */
+export function PageView({ page, titled = true, findPage = () => undefined }: Props) {
   return (
     <article className="hyp-page">
       {titled && <h1>{page.title}</h1>}
       {page.blocks.map((block, index) => (
-        <BlockView key={index} block={block} />
+        <BlockView key={index} block={block} findPage={findPage} />
       ))}
     </article>
   );
@@ -22,14 +34,51 @@ type Fields = { [key: string]: JsonValue };
 const isObject = (value: JsonValue | undefined): value is Fields =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-function BlockView({ block }: { block: Block }) {
+function BlockView({ block, findPage }: { block: Block; findPage: FindPage }) {
   const { id, type, version } = block;
   const data = isObject(block.data) ? block.data : {};
   if (version === 1) {
     if (type === "equation" && typeof data["latex"] === "string") {
       return <Equation id={id} latex={data["latex"]} display={data["display"] !== false} />;
     }
-    const text = renderText(data["text"]);
+    if (type === "divider") return <hr id={id} />;
+    if (type === "code" && typeof data["code"] === "string") {
+      return (
+        // Focusable, because long lines scroll.
+        <pre id={id} tabIndex={0}>
+          <code>{data["code"]}</code>
+        </pre>
+      );
+    }
+    if (type === "list") {
+      const list = renderList(data, findPage, id);
+      if (list) return list;
+    }
+    if (type === "table") {
+      const table = renderTable(data, findPage);
+      if (table) {
+        return (
+          <div id={id} className="hyp-table" tabIndex={0}>
+            {table}
+          </div>
+        );
+      }
+    }
+    const text = renderText(data["text"], findPage);
+    if (text && type === "quote") return <blockquote id={id}>{text}</blockquote>;
+    const kind = data["kind"];
+    if (text && type === "callout" && typeof kind === "string" && Object.hasOwn(CALLOUTS, kind)) {
+      const title = typeof data["title"] === "string" ? data["title"].trim() : "";
+      return (
+        <div id={id} className="hyp-callout" data-kind={kind}>
+          <p>
+            <strong>{CALLOUTS[kind as Callout]}</strong>
+            {title && ` (${title})`}
+          </p>
+          <p>{text}</p>
+        </div>
+      );
+    }
     if (text && type === "paragraph") {
       // Authors leave empty paragraphs behind while editing; readers should not see gaps.
       return text.length > 0 ? <p id={id}>{text}</p> : null;
@@ -44,6 +93,93 @@ function BlockView({ block }: { block: Block }) {
     <p id={id} className="hyp-unsupported">
       This part of the page (“{type}”) cannot be shown here.
     </p>
+  );
+}
+
+/** The kinds of boxes that Rust knows, with their labels. */
+export const CALLOUTS = {
+  note: "Note",
+  tip: "Tip",
+  warning: "Warning",
+  definition: "Definition",
+  theorem: "Theorem",
+  proof: "Proof",
+  example: "Example",
+};
+export type Callout = keyof typeof CALLOUTS;
+
+function renderList(list: Fields, findPage: FindPage, id?: string): ReactNode {
+  const { style, start, items } = list;
+  if (!Array.isArray(items)) return undefined;
+  const isCheck = style === "check";
+  const rows = items.map((item, index) => {
+    const text = isObject(item) ? renderText(item["text"], findPage) : undefined;
+    if (!text || !isObject(item)) return undefined;
+    const inner = isObject(item["list"]) && renderList(item["list"], findPage);
+    return (
+      <li key={index}>
+        {isCheck && (
+          <span role="img" aria-label={item["checked"] === true ? "done" : "not done"}>
+            {item["checked"] === true ? "☑" : "☐"}
+          </span>
+        )}
+        {isCheck && " "}
+        {text}
+        {inner}
+      </li>
+    );
+  });
+  if (rows.includes(undefined)) return undefined;
+  if (style === "number") {
+    return (
+      <ol id={id} start={typeof start === "number" && start !== 1 ? start : undefined}>
+        {rows}
+      </ol>
+    );
+  }
+  return (
+    <ul id={id} className={isCheck ? "hyp-check" : undefined}>
+      {rows}
+    </ul>
+  );
+}
+
+function renderTable({ rows, header, align }: Fields, findPage: FindPage): ReactNode {
+  if (!Array.isArray(rows) || rows.length === 0) return undefined;
+  const cells = rows.map((row) =>
+    Array.isArray(row) ? row.map((cell) => renderText(cell, findPage)) : [undefined],
+  );
+  if (cells.flat().includes(undefined)) return undefined;
+  const alignOf = (column: number) => {
+    const side = Array.isArray(align) ? align[column] : undefined;
+    return side === "left" || side === "center" || side === "right" ? side : undefined;
+  };
+  const [first, ...rest] = cells;
+  return (
+    <table>
+      {header === true && (
+        <thead>
+          <tr>
+            {first!.map((cell, column) => (
+              <th key={column} scope="col" data-align={alignOf(column)}>
+                {cell}
+              </th>
+            ))}
+          </tr>
+        </thead>
+      )}
+      <tbody>
+        {(header === true ? rest : cells).map((row, index) => (
+          <tr key={index}>
+            {row.map((cell, column) => (
+              <td key={column} data-align={alignOf(column)}>
+                {cell}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -76,13 +212,17 @@ const MARKS = [
 ] as const;
 
 /** Returns `undefined` if the text is malformed. */
-export function renderText(text: JsonValue | undefined): ReactNode[] | undefined {
+export function renderText(
+  text: JsonValue | undefined,
+  findPage: FindPage = () => undefined,
+): ReactNode[] | undefined {
   if (!Array.isArray(text)) return undefined;
-  const nodes: ReactNode[] = [];
+  /** Neighbors with the same link become one link. */
+  const groups: { href: string | undefined; nodes: ReactNode[] }[] = [];
   for (const run of text) {
     if (!isObject(run) || typeof run["text"] !== "string") return undefined;
-    const marks = Array.isArray(run["marks"]) ? run["marks"] : [];
-    const has = (mark: string) => marks.some((m) => isObject(m) && m["type"] === mark);
+    const marks = Array.isArray(run["marks"]) ? run["marks"].filter(isObject) : [];
+    const has = (name: string) => marks.some(({ type }) => type === name);
     let node: ReactNode = has("math") ? (
       <InlineMath latex={run["text"]} />
     ) : (
@@ -96,7 +236,19 @@ export function renderText(text: JsonValue | undefined): ReactNode[] | undefined
     for (const [mark, Tag] of MARKS) {
       if (has(mark)) node = <Tag>{node}</Tag>;
     }
+    const target = marks.find(({ type }) => type === "link")?.["href"];
+    const href = typeof target === "string" ? resolve(target, findPage) : undefined;
+    if (groups.length === 0 || groups.at(-1)!.href !== href) groups.push({ href, nodes: [] });
+    const { nodes } = groups.at(-1)!;
     nodes.push(<Fragment key={nodes.length}>{node}</Fragment>);
   }
-  return nodes;
+  return groups.map(({ href, nodes }, index) =>
+    href === undefined ? <Fragment key={index}>{nodes}</Fragment> : <a key={index} href={href}>{nodes}</a>,
+  );
+}
+
+/** Bad links, and links to pages that readers cannot open, are left out; their text stays. */
+function resolve(href: string, findPage: FindPage): string | undefined {
+  if (!isValidLink(href)) return undefined;
+  return href.startsWith("page:") ? findPage(href.slice("page:".length)) : href;
 }

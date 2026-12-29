@@ -38,6 +38,7 @@ export function listPages(plan: SitePlan): SiteEntry[] {
 const startPage = (plan: SitePlan): SiteEntry =>
   plan.home ?? {
     kind: "module",
+    id: null,
     title: plan.title,
     path: "",
     url: "",
@@ -82,6 +83,10 @@ export function renderSitePage(
   const link = (target: string) => {
     const path = target.split("/").map(encodeURIComponent).join("/");
     return up + (path && `${path}/`) + (indexFiles ? "index.html" : "");
+  };
+  const findPage = (id: string) => {
+    const target = pages.find((other) => other.kind === "page" && other.id === id);
+    return target && link(target.url);
   };
   /** The chapters around this page, outermost first. */
   const trail = pages.filter(
@@ -175,7 +180,7 @@ export function renderSitePage(
               </div>
             )
           )}
-          {page && <PageView page={page} titled={!isStart} />}
+          {page && <PageView page={page} titled={!isStart} findPage={findPage} />}
           {isStart ? cards(plan.entries) : !page && cards(entry.children)}
           {!isStart && (
             <nav className="turn" aria-label="Previous and next">

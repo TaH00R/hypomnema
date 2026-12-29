@@ -1,0 +1,271 @@
+{
+  "blocks": [
+    {
+      "data": {
+        "text": [
+          {
+            "text": "See "
+          },
+          {
+            "marks": [
+              {
+                "href": "https://example.com/a?b=1#c",
+                "type": "link"
+              }
+            ],
+            "text": "the "
+          },
+          {
+            "marks": [
+              {
+                "type": "bold"
+              },
+              {
+                "href": "https://example.com/a?b=1#c",
+                "type": "link"
+              }
+            ],
+            "text": "docs"
+          },
+          {
+            "text": " or "
+          },
+          {
+            "marks": [
+              {
+                "href": "page:p_other",
+                "type": "link"
+              }
+            ],
+            "text": "the lesson"
+          },
+          {
+            "text": "."
+          }
+        ]
+      },
+      "id": "b_p",
+      "type": "paragraph",
+      "version": 1
+    },
+    {
+      "data": {
+        "items": [
+          {
+            "list": {
+              "items": [
+                {
+                  "text": [
+                    {
+                      "text": "Third"
+                    }
+                  ]
+                },
+                {
+                  "text": [
+                    {
+                      "marks": [
+                        {
+                          "type": "italic"
+                        }
+                      ],
+                      "text": "Fourth"
+                    }
+                  ]
+                }
+              ],
+              "start": 3,
+              "style": "number"
+            },
+            "text": [
+              {
+                "text": "Data "
+              },
+              {
+                "marks": [
+                  {
+                    "type": "math"
+                  }
+                ],
+                "text": "x_i"
+              }
+            ]
+          },
+          {
+            "text": [
+              {
+                "text": "Model"
+              }
+            ]
+          }
+        ],
+        "style": "bullet"
+      },
+      "id": "b_ul",
+      "type": "list",
+      "version": 1
+    },
+    {
+      "data": {
+        "items": [
+          {
+            "checked": true,
+            "text": [
+              {
+                "text": "Read"
+              }
+            ]
+          },
+          {
+            "checked": false,
+            "text": [
+              {
+                "text": "Practise"
+              }
+            ]
+          }
+        ],
+        "style": "check"
+      },
+      "id": "b_ck",
+      "type": "list",
+      "version": 1
+    },
+    {
+      "data": {
+        "code": "def f(x):\n    return x < 1 and \"</script>\"\n",
+        "language": "python"
+      },
+      "id": "b_c",
+      "type": "code",
+      "version": 1
+    },
+    {
+      "data": {
+        "align": [
+          null,
+          "right"
+        ],
+        "header": true,
+        "rows": [
+          [
+            [
+              {
+                "text": "Model"
+              }
+            ],
+            [
+              {
+                "text": "Error"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ],
+                "text": "Line"
+              }
+            ],
+            [
+              {
+                "text": "0.2"
+              }
+            ]
+          ],
+          [
+            [
+              {
+                "marks": [
+                  {
+                    "type": "math"
+                  }
+                ],
+                "text": "a^2"
+              }
+            ],
+            []
+          ]
+        ]
+      },
+      "id": "b_t",
+      "type": "table",
+      "version": 1
+    },
+    {
+      "data": {
+        "text": [
+          {
+            "text": "All models are wrong.\nSome are useful."
+          }
+        ]
+      },
+      "id": "b_q",
+      "type": "quote",
+      "version": 1
+    },
+    {
+      "data": {
+        "kind": "theorem",
+        "text": [
+          {
+            "marks": [
+              {
+                "type": "math"
+              }
+            ],
+            "text": "a^2+b^2=c^2"
+          },
+          {
+            "text": " for right triangles."
+          }
+        ],
+        "title": "Pythagoras"
+      },
+      "id": "b_th",
+      "type": "callout",
+      "version": 1
+    },
+    {
+      "data": {
+        "kind": "note",
+        "text": [
+          {
+            "text": "No title here."
+          }
+        ]
+      },
+      "id": "b_n",
+      "type": "callout",
+      "version": 1
+    },
+    {
+      "data": {},
+      "id": "b_d",
+      "type": "divider",
+      "version": 1
+    },
+    {
+      "data": {
+        "text": [
+          {
+            "text": "End."
+          }
+        ]
+      },
+      "id": "b_e",
+      "type": "paragraph",
+      "version": 1
+    }
+  ],
+  "id": "p_all",
+  "schemaVersion": 1,
+  "slug": "every-kind-of-block",
+  "status": "draft",
+  "title": "Every kind of block",
+  "visibility": "private"
+}
