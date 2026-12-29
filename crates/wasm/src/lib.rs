@@ -2,6 +2,7 @@
 //! decides how source files are written.
 
 use hypomnema_document::{Edit, Files, apply, load, new_project, plan_site, suggest_layout};
+use hypomnema_markdown::{Notes, import_notes};
 use hypomnema_schema::{
     BlockEdit, Layout, SchemaError, join_page, parse_page, split_page, to_canonical_json,
     validate_page,
@@ -64,6 +65,14 @@ pub fn new_project_js(id: &str, title: &str, layout: &str) -> Result<String, JsE
 pub fn plan_site_js(files: &str) -> Result<String, JsError> {
     let files: Files = serde_json::from_str(files)?;
     Ok(serde_json::to_string(&plan_site(&files)?)?)
+}
+
+/// Takes a JSON object of file texts by path and `Notes` JSON; returns `Import` JSON.
+#[wasm_bindgen(js_name = importNotes)]
+pub fn import_notes_js(files: &str, notes: &str) -> Result<String, JsError> {
+    let files: Files = serde_json::from_str(files)?;
+    let notes: Notes = serde_json::from_str(notes)?;
+    Ok(serde_json::to_string(&import_notes(&files, &notes)?)?)
 }
 
 /// Takes a JSON array of paths; returns `Suggestion` JSON.

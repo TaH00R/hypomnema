@@ -75,7 +75,7 @@ export const readHead = (place: Place) =>
     `${at(place)}/head?branch=${encodeURIComponent(place.branch)}`,
   );
 
-interface Entry {
+export interface Entry {
   path: string;
   id: string;
   size: number;
@@ -107,7 +107,7 @@ const MAX_BATCH = 2 * MAX_FILE;
 const MAX_BATCH_FILES = 50;
 
 /** Reads `entries`; leaves out those that are neither text nor pictures, or did not arrive exactly. */
-async function readEntries(place: Place, entries: Entry[], known: Files): Promise<Files> {
+export async function readEntries(place: Place, entries: Entry[], known: Files = {}): Promise<Files> {
   const files: Files = {};
   const batches: Entry[][] = [];
   const pictures: Entry[] = [];

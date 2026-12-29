@@ -19,6 +19,8 @@ pub struct Suggestion {
     pub folders: Vec<Folder>,
     /// Existing notes that could be turned into lessons. The originals would stay.
     pub notes: Vec<String>,
+    /// The README files of folders, which may be notes too.
+    pub readmes: Vec<String>,
 }
 
 #[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "document.ts"))]
@@ -94,6 +96,13 @@ pub fn suggest_layout<S: AsRef<str>>(paths: &[S]) -> Suggestion {
         .map(|path| (*path).to_owned())
         .collect();
 
+    let is_readme = |path: &&str| {
+        let name = path.rsplit('/').next().unwrap_or(path);
+        kind_of(path) == FolderKind::Notes && name.to_lowercase().starts_with("readme.")
+    };
+    let readmes = visible.iter().filter(|path| is_readme(path));
+    let readmes = readmes.map(|path| (*path).to_owned()).collect();
+
     let repository = if paths.contains(&CONFIG_FILE) {
         Repository::Project
     } else if visible.iter().all(|path| is_about(path)) {
@@ -110,6 +119,7 @@ pub fn suggest_layout<S: AsRef<str>>(paths: &[S]) -> Suggestion {
         layout,
         folders,
         notes,
+        readmes,
     }
 }
 

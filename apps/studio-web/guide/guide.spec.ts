@@ -176,3 +176,26 @@ test("demo: publishing", async ({ page }) => {
   await film.click(dialog(page).getByRole("button", { name: "Publish", exact: true }), 3);
   await film.save("demo-publishing");
 });
+
+test("demo: importing", async ({ page }) => {
+  const broker = new FakeBroker({
+    "README.md": "# My notes",
+    "src/train.py": "print(1)",
+    "notes/1-mathematics/1-vectors.md":
+      "# Vectors\n\nA vector $v \\in \\mathbb{R}^n$ is an arrow in space.\n\n$$\\lVert v \\rVert = \\sqrt{v_1^2 + \\cdots + v_n^2}$$\n\n> [!TIP]\n> Draw it first.\n\n| Vector | Length |\n|---|--:|\n| $(3, 4)$ | 5 |\n| $(1, 0)$ | 1 |\n\nUsed in [linear regression](../2-models/regression.md).",
+    "notes/1-mathematics/2-matrices.md": "# Matrices\n\nA matrix moves space.",
+    "notes/2-models/regression.md": "# Linear regression\n\nSee [vectors](../1-mathematics/1-vectors.md).\n\n<details>More</details>",
+  });
+  await broker.serve(page.context());
+  await page.goto("/");
+  await expect(page.getByText("Write your first page")).toBeVisible();
+  const film = await Recorder.start(page);
+  await film.show(0.8);
+  await film.click(button(page, "Open from GitHub"), 1.4);
+  await film.click(dialog(page).getByRole("button", { name: "Continue" }), 2.4);
+  await film.click(dialog(page).getByRole("button", { name: "Create lessons" }), 2.8);
+  await film.click(dialog(page).getByRole("button", { name: "Close" }), 1);
+  await film.click(nav(page).getByRole("button", { name: /^Vectors/ }), 2.8);
+  await film.click(button(page, "Save to GitHub"), 2.6);
+  await film.save("demo-import");
+});

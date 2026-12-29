@@ -7,8 +7,9 @@ websites. No coding or developer tools required for authors.
 
 **[See how it works, with pictures](docs/GUIDE.md)**
 
-**Status: early development.** The web studio can write lessons with formulas, pictures, tables, code and boxes, sort them
-into chapters, save them to GitHub, and publish them as a website. A simulation engine exists but has no interface yet.
+**Status: early development.** The web studio can turn Markdown notes into lessons, or write them from scratch with
+formulas, pictures, tables, code and boxes. It sorts them into chapters, saves them to GitHub, and publishes them as a
+website. A simulation engine exists but has no interface yet.
 
 - [Guide](docs/GUIDE.md): how to use it
 - [Product scope](HYPOMNEMA_FULL_SCOPE.md): what we are building

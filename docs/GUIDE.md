@@ -6,6 +6,7 @@ there while you type. The course in these pictures is an example, and GitHub is 
 - [Write a lesson](#write-a-lesson)
 - [Make a website](#make-a-website)
 - [Save to GitHub and publish](#save-to-github-and-publish)
+- [Turn a repository of notes into lessons](#turn-a-repository-of-notes-into-lessons)
 - [Go back to an earlier version](#go-back-to-an-earlier-version)
 - [Keep a backup](#keep-a-backup)
 - [Change how the app looks](#change-how-the-app-looks)
@@ -71,6 +72,20 @@ To continue on another computer, open the workspace menu there and choose **Open
 
 > In a **public** repository anyone can read everything you save, including pages that are not on the website. GitHub's
 > free plan offers websites only for public repositories.
+
+## Turn a repository of notes into lessons
+
+![Choosing notes, checking the report and reading a lesson](guide/demo-import.gif)
+
+1. Press **Open from GitHub** and choose a repository that has Markdown notes (`.md` files).
+2. Tick the notes you want. Folders become chapters.
+3. Press **Create lessons**. If something could not be taken over exactly, a list tells you what to check.
+4. Edit as usual, then press **Save to GitHub**. The lessons go into the same repository, in a folder of their own. Your
+   notes, code and other files are not changed.
+
+All lessons start private. Changing a note later does not change its lesson.
+
+For a single note on your computer, use the **Open file** button beside **New page**.
 
 ## Go back to an earlier version
 

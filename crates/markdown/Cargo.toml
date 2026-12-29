@@ -1,0 +1,17 @@
+[package]
+name = "hypomnema-markdown"
+description = "Turns Markdown notes into lessons"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+hypomnema-document = { path = "../document" }
+hypomnema-schema = { path = "../schema" }
+# Parsing only; its HTML output is not needed.
+pulldown-cmark = { version = "0.13.6", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+ts-rs = "12.0.1"

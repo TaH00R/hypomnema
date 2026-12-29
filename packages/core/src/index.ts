@@ -1,9 +1,11 @@
 import type { BlockEdit, Issue, Page, PageParts } from "./generated/schema";
 import type { Change, Edit, Project, SitePlan, Suggestion } from "./generated/document";
+import type { Import, Notes } from "./generated/markdown";
 import type { Graph, Output } from "./generated/simulation";
 import init, {
   canonicalizePage,
   editProject as editProjectJson,
+  importNotes as importNotesJson,
   joinPage as joinPageJson,
   loadProject as loadProjectJson,
   newProject as newProjectJson,
@@ -15,6 +17,7 @@ import init, {
 } from "./wasm/hypomnema_wasm.js";
 
 export type * from "./generated/document";
+export type * from "./generated/markdown";
 export type * from "./generated/schema";
 export type * as simulation from "./generated/simulation";
 export type { JsonValue } from "./generated/serde_json/JsonValue";
@@ -97,6 +100,11 @@ export function newProject(id: string, title: string, folders: Folders): Change[
 /** Decides which pages the website has and where. Private pages are not in the result. */
 export function planSite(files: Files): SitePlan {
   return JSON.parse(planSiteJson(withoutPictures(files))) as SitePlan;
+}
+
+/** Turns Markdown notes into private lessons. Changes nothing by itself. */
+export function importNotes(files: Files, notes: Notes): Import {
+  return JSON.parse(importNotesJson(withoutPictures(files), JSON.stringify(notes))) as Import;
 }
 
 /** Proposes folders for a repository from its file paths. */

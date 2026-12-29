@@ -246,6 +246,19 @@ All are blocks of version 1; none changes an earlier one.
 - **A large save becomes several commits,** pictures first, so that no commit has a page without its picture.
 - **Pictures that no page uses any more stay in the folder.** A page's earlier versions may still need them.
 
+### D22. Markdown notes become lessons (2026-12-29)
+- **A new crate, `hypomnema-markdown`,** converts text to blocks and folders to chapters. It uses `pulldown-cmark` as a
+  parser only. Like the other core crates it reads nothing itself; the studio gives it texts and paths.
+- **Notes are copied, never changed or linked.** Each lesson has the field `importedFrom` with its note's path. A later
+  change to the note does not reach the lesson.
+- **What does not fit is moved, kept as text or code, or named in a report,** never dropped silently: HTML, comments,
+  other details at the top, pictures on other websites, and code or pictures inside lists. A test mixes Markdown at
+  random and checks that every word is still there or reported.
+- **Links to other chosen notes lead to their lessons,** including `[[Name]]`. Links to other files lead to GitHub.
+- **Only pictures that a chosen note shows are copied,** and SVG files with programs in them are left out.
+- **The author chooses the notes.** READMEs are offered but not ticked. All lessons start private, and nothing is sent to
+  GitHub until the author saves.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

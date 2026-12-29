@@ -273,7 +273,7 @@ dialog::backdrop { background: rgb(10 20 20 / 0.45); }
 dialog h2 { margin: 0 0 1rem; font-size: 1.125rem; overflow-wrap: anywhere; }
 dialog p { margin: 0 0 0.75rem; font-size: 0.875rem; }
 dialog label { display: grid; gap: 0.25rem; margin-bottom: 0.9rem; font-size: 0.875rem; font-weight: 550; }
-dialog :is(label input:not([type="radio"]), select, textarea) { width: 100%; font-weight: 400; }
+dialog :is(label input:not([type="radio"], [type="checkbox"]), select, textarea) { width: 100%; font-weight: 400; }
 dialog ul { margin: 0 0 0.75rem; padding-left: 1.25rem; overflow-wrap: anywhere; font-size: 0.875rem; }
 dialog .changes { max-height: 30vh; padding: 0.5rem 0.75rem; overflow-y: auto; list-style: none; border: 1px solid var(--line); border-radius: 6px; }
 dialog:has(.versions) { width: min(60rem, 94vw); max-width: none; }
@@ -285,6 +285,11 @@ dialog .actions .danger { margin-right: auto; }
 .confirm { margin-top: 1rem; padding: 0.75rem; border: 1px solid var(--error); border-radius: 8px; }
 dialog fieldset { min-width: 0; margin: 0 0 0.9rem; border: 1px solid var(--line); border-radius: 6px; }
 dialog legend { padding: 0 0.25rem; font-size: 0.875rem; font-weight: 550; }
+.notes { max-height: 16rem; padding: 0.25rem 0.75rem 0.5rem; overflow-y: auto; }
+dialog .notes label { display: flex; align-items: baseline; gap: 0.6rem; margin: 0; padding: 0.25rem 0; font-weight: 400; overflow-wrap: anywhere; cursor: pointer; }
+dialog .notes label ~ label { padding-left: 1.4rem; }
+dialog .notes input { flex: none; margin: 0; }
+.notes strong { font-weight: 600; }
 .choices { max-height: 16rem; padding: 0.25rem; overflow-y: auto; }
 .choices label { display: flex; align-items: center; gap: 0.6rem; margin: 0; padding: 0.4rem 0.5rem; border-radius: 4px; font-weight: 400; cursor: pointer; }
 .choices label:hover { background: var(--hover); }

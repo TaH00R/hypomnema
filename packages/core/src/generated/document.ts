@@ -91,4 +91,8 @@ folders: Array<Folder>,
 /**
  * Existing notes that could be turned into lessons. The originals would stay.
  */
-notes: Array<string>, };
+notes: Array<string>, 
+/**
+ * The README files of folders, which may be notes too.
+ */
+readmes: Array<string>, };

@@ -4,6 +4,7 @@ import {
   type Change,
   type Files,
   type Folders,
+  type Problem,
   type Suggestion,
 } from "@hypomnema/core";
 import { useEffect, useState } from "react";
@@ -20,11 +21,14 @@ import {
   readHead,
   readRemote,
   signOut,
+  type Entry,
   type Link,
   type Remote,
   type Repository,
 } from "./github";
 import { applyRemote, createWorkspace, editWorkspace, getLink, openRemote, readFiles, setLink } from "./store";
+import { NoteChoice, ProblemList } from "./NoteChoice";
+import { addNotes } from "./notes";
 import { applyChanges, diff, merge, type Merge } from "./sync";
 
 type Step =
@@ -32,7 +36,8 @@ type Step =
   | { at: "signedOut" }
   | { at: "failed"; reason: string }
   | { at: "pick"; repositories: Repository[] }
-  | { at: "folders"; link: Link; suggestion: Suggestion; taken: string[]; isPrivate: boolean }
+  | { at: "folders"; link: Link; suggestion: Suggestion; tree: Entry[]; isPrivate: boolean }
+  | { at: "imported"; name: string; count: number; problems: Problem[] }
   | { at: "merge"; link: Link; remote: Remote; mine: Files; merge: Merge }
   | { at: "review"; link: Link; mine: Files; changes: Change[]; isPrivate: boolean }
   | { at: "done"; text: string };
@@ -43,6 +48,7 @@ const TITLES: Record<Step["at"], string> = {
   failed: "GitHub",
   pick: "GitHub",
   folders: "Choose folders",
+  imported: "Your notes are lessons now",
   merge: "Get changes from GitHub",
   review: "Save to GitHub",
   done: "GitHub",
@@ -71,6 +77,8 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
   const [search, setSearch] = useState("");
   const [branch, setBranch] = useState("");
   const [folders, setFolders] = useState<Folders>();
+  /** Notes to turn into lessons. */
+  const [notes, setNotes] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState("Update lessons");
   /** Conflicting files where the author prefers GitHub's version. */
   const [theirs, setTheirs] = useState<string[]>([]);
@@ -134,7 +142,8 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
         const { owner, name } = chosen!;
         const place = { owner, name, branch: branch.trim() };
         const { head, private: isPrivate } = await readHead(place);
-        const paths = (await listTree(place, head)).map(({ path }) => path);
+        const tree = await listTree(place, head);
+        const paths = tree.map(({ path }) => path);
         if (!workspace && paths.includes(CONFIG_FILE)) {
           const remote = await readRemote(place, head);
           await onOpened(await openRemote({ ...place, ...remote }));
@@ -147,23 +156,34 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
         const link = { ...place, head, base: {}, skipped: [] };
         const { content, simulations, assets } = suggestion.layout;
         setFolders({ content, simulations, assets });
+        setNotes(new Set(suggestion.notes));
         setMessage("Add lessons");
-        setStep({ at: "folders", link, suggestion, taken: paths, isPrivate });
+        setStep({ at: "folders", link, suggestion, tree, isPrivate });
         return false;
       }
       case "folders": {
         if (!folders) return true;
-        const skipped = step.taken.filter((path) => isInside(folders, path));
+        const taken = step.tree.map(({ path }) => path);
+        const skipped = taken.filter((path) => isInside(folders, path));
         const link = { ...step.link, skipped };
         if (!workspace) {
-          await onOpened(await createWorkspace(link.name, folders, link));
-          return true;
+          let problems: Problem[] = [];
+          const fill = async (files: Files) => {
+            if (notes.size === 0) return files;
+            const added = await addNotes(files, link, step.tree, notes);
+            problems = added.problems;
+            return added.files;
+          };
+          await onOpened(await createWorkspace(link.name, folders, link, fill));
+          if (notes.size === 0) return true;
+          setStep({ at: "imported", name: link.name, count: notes.size, problems });
+          return false;
         }
         await editWorkspace(workspace, { type: "setFolders", ...folders });
         await onChanged();
         const mine = await readFiles(workspace);
-        const taken = step.taken.find((path) => path in mine);
-        if (taken) throw new Error(`the repository already has a file at ${taken}. Choose another folder`);
+        const clash = taken.find((path) => path in mine);
+        if (clash) throw new Error(`the repository already has a file at ${clash}. Choose another folder`);
         await setLink(workspace, link);
         setStep({ at: "review", link, mine, changes: diff({}, mine), isPrivate: step.isPrivate });
         return false;
@@ -213,12 +233,14 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
   const nothingToPick = step.at === "pick" && step.repositories.length === 0;
   const isNew = step.at === "folders" && !workspace;
   const action = isNew
-    ? "Create workspace"
+    ? notes.size > 0
+      ? "Create lessons"
+      : "Create workspace"
     : step.at === "review"
       ? "Save to GitHub"
       : ACTIONS[step.at];
   const title = isNew
-    ? "Start a new workspace here"
+    ? "Open as a workspace"
     : step.at === "pick"
       ? workspace
         ? "Save to GitHub: choose a repository"
@@ -228,7 +250,7 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
     <Dialog
       title={title}
       {...(action && !nothingToPick && { action })}
-      cancel={step.at === "done" ? "Close" : "Cancel"}
+      cancel={step.at === "done" || step.at === "imported" ? "Close" : "Cancel"}
       ready={step.at !== "pick" || (chosen !== undefined && found.includes(chosen))}
       onSubmit={next}
       onClose={onClose}
@@ -295,36 +317,27 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
           {!step.isPrivate && <PublicWarning />}
           {isNew && (
             <p>
-              {step.link.name} has no Hypomnema pages yet, so there is nothing to open. You can start a
-              new, empty workspace that saves to it. To save pages you already have, cancel and use “Save
-              to GitHub” in their workspace.
+              {step.link.name} has no Hypomnema pages yet. This makes a new workspace that saves to it. To
+              save pages you already have, cancel and use “Save to GitHub” in their workspace.
             </p>
           )}
-          {step.suggestion.repository === "empty" ? (
-            <p>This repository is empty, so the standard folders fit well.</p>
-          ) : (
+          {isNew && allNotes(step.suggestion).length > 0 && (
             <>
-              <p>This repository already holds other work. It will be left exactly as it is:</p>
-              <ul>
-                {step.suggestion.folders.map(({ path, kind }) => (
-                  <li key={path}>
-                    {path} <span className="hint">({kind})</span>
-                  </li>
-                ))}
-              </ul>
-              <p>Your lessons get their own place. You can change it:</p>
+              <NoteChoice notes={allNotes(step.suggestion)} chosen={notes} onChange={setNotes} />
+              <p className="hint">
+                Folders become chapters, and all lessons start private. The notes themselves stay as they
+                are.
+              </p>
             </>
           )}
-          {(["content", "simulations", "assets"] as const).map((key) => (
-            <label key={key}>
-              {{ content: "Pages", simulations: "Simulations", assets: "Images and files" }[key]}
-              <input
-                required
-                value={folders[key]}
-                onChange={(event) => setFolders({ ...folders, [key]: event.target.value.trim() })}
-              />
-            </label>
-          ))}
+          {isNew && allNotes(step.suggestion).length > 0 ? (
+            <details>
+              <summary>Where lessons are saved: {folders.content}</summary>
+              <FolderFields suggestion={step.suggestion} folders={folders} onChange={setFolders} />
+            </details>
+          ) : (
+            <FolderFields suggestion={step.suggestion} folders={folders} onChange={setFolders} />
+          )}
         </>
       )}
       {step.at === "merge" && (
@@ -378,6 +391,21 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
           </label>
         </>
       )}
+      {step.at === "imported" && (
+        <>
+          <p role="status">
+            {step.count === 1 ? "1 note" : `${step.count} notes`} became lessons, all private. So far they
+            are only in this browser. Press “Save to GitHub” to put them into {step.name}, beside your
+            notes.
+          </p>
+          {step.problems.length > 0 && (
+            <>
+              <p>Lessons cannot hold everything that Markdown can. Please check these:</p>
+              <ProblemList problems={step.problems} />
+            </>
+          )}
+        </>
+      )}
       {step.at === "done" && <p role="status">{step.text}</p>}
       {(step.at === "pick" || step.at === "done") && (
         <button type="button" className="quiet" onClick={() => void signOut().then(start, start)}>
@@ -387,6 +415,44 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
     </Dialog>
   );
 }
+
+interface FolderFieldsProps {
+  suggestion: Suggestion;
+  folders: Folders;
+  onChange: (folders: Folders) => void;
+}
+
+const FolderFields = ({ suggestion, folders, onChange }: FolderFieldsProps) => (
+  <>
+    {suggestion.repository === "empty" ? (
+      <p>This repository is empty, so the standard folders fit well.</p>
+    ) : (
+      <>
+        <p>This repository already holds other work. It will be left exactly as it is:</p>
+        <ul>
+          {suggestion.folders.map(({ path, kind }) => (
+            <li key={path}>
+              {path} <span className="hint">({kind})</span>
+            </li>
+          ))}
+        </ul>
+        <p>Your lessons get their own place. You can change it:</p>
+      </>
+    )}
+    {(["content", "simulations", "assets"] as const).map((key) => (
+      <label key={key}>
+        {{ content: "Pages", simulations: "Simulations", assets: "Images and files" }[key]}
+        <input
+          required
+          value={folders[key]}
+          onChange={(event) => onChange({ ...folders, [key]: event.target.value.trim() })}
+        />
+      </label>
+    ))}
+  </>
+);
+
+const allNotes = ({ notes, readmes }: Suggestion) => [...notes, ...readmes].sort();
 
 /** What to return to after signing in, because GitHub sends people to the start page. */
 const RETURN_TO = "hypomnema-return-to";

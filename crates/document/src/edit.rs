@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use hypomnema_schema::{
     COLORS, Layout, Module, PAGE_SCHEMA_VERSION, PROJECT_SCHEMA_VERSION, Page, ProjectConfig,
     SchemaError, Status, THEMES, Visibility, is_valid_id, parse_page, to_canonical_json,
@@ -499,30 +501,38 @@ impl Editor {
         }
     }
 
-    /// `name`, or `name-2` and so on if the folder already has it. Ignores case, because
-    /// some file systems do.
     fn free_name(&self, folder: &str, name: &str) -> String {
-        let prefix = format!("{folder}/");
-        let mut taken: Vec<String> = Vec::new();
-        for (path, text) in &self.after {
-            let Some(rest) = path.strip_prefix(&prefix) else {
-                continue;
-            };
-            let first = rest.split('/').next().unwrap_or_default();
-            taken.push(first.trim_end_matches(PAGE_SUFFIX).to_lowercase());
-            // A page's address can differ from its file name.
-            if rest.ends_with(PAGE_SUFFIX)
-                && !rest.contains('/')
-                && let Ok(page) = parse_page(text)
-            {
-                taken.push(page.slug.to_lowercase());
-            }
-        }
-        let free = |name: &String| !taken.contains(&name.to_lowercase());
-        let numbered = (2..).map(|n| format!("{name}-{n}"));
-        let mut names = std::iter::once(name.to_owned()).chain(numbered);
-        names.find(free).expect("endless")
+        free_name(&taken_names(&self.after, folder), name)
     }
+}
+
+/// Names of pages and chapters in `folder`, in lower case.
+pub fn taken_names(files: &Files, folder: &str) -> HashSet<String> {
+    let prefix = format!("{folder}/");
+    let mut taken = HashSet::new();
+    for (path, text) in files {
+        let Some(rest) = path.strip_prefix(&prefix) else {
+            continue;
+        };
+        let first = rest.split('/').next().unwrap_or_default();
+        taken.insert(first.trim_end_matches(PAGE_SUFFIX).to_lowercase());
+        // A page's address can differ from its file name.
+        if rest.ends_with(PAGE_SUFFIX)
+            && !rest.contains('/')
+            && let Ok(page) = parse_page(text)
+        {
+            taken.insert(page.slug.to_lowercase());
+        }
+    }
+    taken
+}
+
+/// `name`, or `name-2` and so on if it is taken. Ignores case, because some file systems do.
+pub fn free_name(taken: &HashSet<String>, name: &str) -> String {
+    let free = |name: &String| !taken.contains(&name.to_lowercase());
+    let numbered = (2..).map(|n| format!("{name}-{n}"));
+    let mut names = std::iter::once(name.to_owned()).chain(numbered);
+    names.find(free).expect("endless")
 }
 
 fn check_style(known: &[&str], name: &str) -> Result<()> {
@@ -542,7 +552,7 @@ fn checked_title(title: &str) -> Result<String> {
 }
 
 /// Turns a title into a name for files and web addresses. Keeps letters of any language.
-fn slugify(title: &str, fallback: &str) -> String {
+pub fn slugify(title: &str, fallback: &str) -> String {
     let lower = title.to_lowercase();
     let allowed = |c: char| c.is_alphanumeric() && !c.is_uppercase();
     let words = lower.split(|c| !allowed(c)).filter(|word| !word.is_empty());

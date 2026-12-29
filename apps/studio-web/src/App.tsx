@@ -35,6 +35,7 @@ import { DeletedDialog, PageHistoryDialog } from "./HistoryDialogs";
 import { Menu } from "./Menu";
 import { PageEditor, type OpenPage } from "./PageEditor";
 import {
+  addNote,
   createWorkspace,
   deleteWorkspace,
   editWorkspace,
@@ -204,6 +205,17 @@ export function App() {
   const openFile = (file: File) =>
     attempt(async () => {
       if (!project) return;
+      if (/\.(md|markdown)$/i.test(file.name)) {
+        if (!(await mayLeave())) return;
+        const { problems, changes } = await addNote(workspace, file.name, await file.text());
+        const page = changes.find(({ path }) => path.endsWith(".page.json"))!;
+        await showChanges(parsePage(page.source!).id);
+        if (problems.length > 0) {
+          const parts = problems.map(({ message }) => message).join(". ");
+          setError(`The note is a lesson now. Please check it. ${parts}.`);
+        }
+        return;
+      }
       const source = toCanonicalJson(await file.text());
       const { id } = parsePage(source);
       const existing = findItem(project, (item) => item.id === id && item.kind === "page");
@@ -399,7 +411,7 @@ export function App() {
               <input
                 type="file"
                 aria-label="Open file…"
-                accept=".json"
+                accept=".json,.md,.markdown"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   event.target.value = "";

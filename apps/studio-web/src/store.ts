@@ -1,6 +1,7 @@
 import {
   CONFIG_FILE,
   editProject,
+  importNotes,
   newProject,
   parsePage,
   toCanonicalJson,
@@ -8,11 +9,12 @@ import {
   type Edit,
   type Files,
   type Folders,
+  type Import,
 } from "@hypomnema/core";
 import { openDB, type DBSchema, type IDBPTransaction } from "idb";
 import type { Link } from "./github";
 import { newId } from "./ids";
-import { diff } from "./sync";
+import { applyChanges, diff } from "./sync";
 
 export interface StoredFile {
   workspace: string;
@@ -230,13 +232,6 @@ async function deleteVersions(tx: Write, workspace: string) {
   for (const key of await versions.index("page").getAllKeys(inside(workspace))) await versions.delete(key);
 }
 
-function applyTo(files: Files, changes: Change[]) {
-  for (const { path, source } of changes) {
-    if (source === null) delete files[path];
-    else files[path] = source;
-  }
-}
-
 /** Makes sure there is a workspace, and moves pages from before workspaces existed into it. */
 export function prepare(): Promise<void> {
   return write(async (tx) => {
@@ -244,8 +239,7 @@ export function prepare(): Promise<void> {
     const pages = await tx.objectStore("pages").getAll();
     const id = newId("w");
     const changes = newProject(id, "My workspace", STANDARD);
-    const files: Files = {};
-    applyTo(files, changes);
+    let files = applyChanges({}, changes);
     for (const { source } of pages) {
       let added: Change[];
       try {
@@ -255,7 +249,7 @@ export function prepare(): Promise<void> {
         const path = `${STANDARD.content}/${newId("p")}.page.json`;
         added = [{ path, source }];
       }
-      applyTo(files, added);
+      files = applyChanges(files, added);
     }
     const all = Object.entries(files).map(([path, source]) => ({ path, source }));
     await tx.objectStore("workspaces").put({ id });
@@ -290,9 +284,11 @@ export async function createWorkspace(
   title: string,
   folders = STANDARD,
   link?: Link,
+  /** Adds the first pages. */
+  fill = async (files: Files) => files,
 ): Promise<string> {
   const id = newId("w");
-  const changes = newProject(id, title, folders);
+  const changes = diff({}, await fill(applyChanges({}, newProject(id, title, folders))));
   await write(async (tx) => {
     await tx.objectStore("workspaces").put({ id, ...(link && { link }) });
     await store(tx, id, changes);
@@ -336,6 +332,17 @@ export const addImage = (workspace: string, folder: string, name: string, source
     }
     await store(tx, workspace, [{ path: `${folder}/${free}`, source }]);
     return free;
+  });
+
+/** Adds a lesson made from a Markdown file on this device. */
+export const addNote = (workspace: string, name: string, text: string): Promise<Import> =>
+  write(async (tx) => {
+    const files = toFiles(await tx.objectStore("files").getAll(inside(workspace)));
+    const seed = newId("n");
+    const notes = { texts: { [name]: text }, paths: [name], baseUrl: null, seed };
+    const added = importNotes(files, notes);
+    await store(tx, workspace, added.changes);
+    return added;
   });
 
 /** Saves an existing file if `expected` is still its revision; returns the new revision. */

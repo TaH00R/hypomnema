@@ -77,6 +77,7 @@ fn a_notes_repository_offers_its_notes() {
     let suggestion = suggest_layout(&paths);
     assert_eq!(suggestion.repository, Repository::Existing);
     assert_eq!(suggestion.notes, ["notes/calculus.md", "todo.md"]);
+    assert_eq!(suggestion.readmes, ["README.md", "notes/README.md"]);
     assert_eq!(folders(&paths), [("notes".into(), FolderKind::Notes)]);
 }
 

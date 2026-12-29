@@ -8,7 +8,7 @@ mod site;
 
 use std::collections::BTreeMap;
 
-pub use edit::{Change, Edit, EditError, apply, new_project};
+pub use edit::{Change, Edit, EditError, apply, free_name, new_project, slugify, taken_names};
 pub use layout::{Folder, FolderKind, Repository, Suggestion, suggest_layout};
 pub use project::{Item, ItemKind, Project, ProjectError, ProjectIssue, load};
 pub use site::{SiteEntry, SitePlan, plan_site};

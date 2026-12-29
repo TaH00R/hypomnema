@@ -79,17 +79,20 @@ async function hasDetails(file: File): Promise<boolean> {
   return /eXIf|EXIF|Exif/.test(new TextDecoder("latin1").decode(await file.arrayBuffer()));
 }
 
-/** A drawing can hold programs. They never run inside a page, but could if opened by itself. */
+/** Whether an SVG file holds a program. It never runs inside a page, but could if opened by itself. */
+export function hasProgram(svg: string): boolean {
+  const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+  return [root, ...root.querySelectorAll("*")].some(
+    ({ localName, attributes }) =>
+      ["script", "foreignObject", "iframe"].includes(localName) ||
+      [...attributes].some(({ name, value }) => /^on/i.test(name) || /^\s*javascript:/i.test(value)),
+  );
+}
+
 function prepareSvg(name: string, source: string): NewImage {
   const root = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
   if (root.localName !== "svg") throw new Error("this SVG picture is damaged.");
-  for (const element of [root, ...root.querySelectorAll("*")]) {
-    const active = ["script", "foreignObject", "iframe"].includes(element.localName);
-    const attributes = [...element.attributes];
-    if (active || attributes.some(({ name, value }) => /^on/i.test(name) || /^\s*javascript:/i.test(value))) {
-      throw new Error("this SVG picture contains a program. Save it as PNG instead.");
-    }
-  }
+  if (hasProgram(source)) throw new Error("this SVG picture contains a program. Save it as PNG instead.");
   if (source.length > MAX_BYTES) throw new Error("this picture is larger than 10 MB.");
   const box = root.getAttribute("viewBox")?.trim().split(/[\s,]+/).map(Number) ?? [];
   const side = (name: string, fallback?: number) => {
