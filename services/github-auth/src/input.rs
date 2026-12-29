@@ -4,7 +4,8 @@ use serde::Deserialize;
 
 use crate::error::Error;
 
-const MAX_FILES: usize = 100;
+const MAX_FILES: usize = 500;
+const MAX_BLOBS: usize = 50;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -13,7 +14,28 @@ pub struct Commit {
     /// The commit the author's changes are based on.
     pub expected_head: String,
     pub message: String,
+    /// Files to add or replace.
+    #[serde(default)]
     pub files: Vec<File>,
+    /// Paths of files to delete.
+    #[serde(default)]
+    pub deletions: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Blobs {
+    pub blobs: Vec<String>,
+}
+
+impl Blobs {
+    pub fn check(&self) -> Result<(), Error> {
+        if self.blobs.is_empty() || self.blobs.len() > MAX_BLOBS {
+            let message = format!("ask for 1 to {MAX_BLOBS} files at a time");
+            return Err(Error::invalid(message));
+        }
+        self.blobs.iter().try_for_each(|id| check_oid(id))
+    }
 }
 
 #[derive(Deserialize)]
@@ -26,27 +48,34 @@ pub struct File {
 impl Commit {
     pub fn check(&self) -> Result<(), Error> {
         check_branch(&self.branch)?;
-        let is_oid = self.expected_head.len() == 40
-            && self.expected_head.bytes().all(|b| b.is_ascii_hexdigit());
-        if !is_oid {
-            return Err(Error::invalid("expectedHead must be a full commit ID"));
-        }
+        check_oid(&self.expected_head)?;
         if self.message.trim().is_empty() || self.message.len() > 200 {
             return Err(Error::invalid("the message must have 1 to 200 characters"));
         }
-        if self.files.is_empty() || self.files.len() > MAX_FILES {
+        let count = self.files.len() + self.deletions.len();
+        if count == 0 || count > MAX_FILES {
             let message = format!("a commit must change 1 to {MAX_FILES} files");
             return Err(Error::invalid(message));
         }
         let mut seen = HashSet::new();
-        for file in &self.files {
-            check_path(&file.path)?;
-            if !seen.insert(&file.path) {
-                let message = format!("{:?} is listed twice", file.path);
+        let written = self.files.iter().map(|file| &file.path);
+        for path in written.chain(&self.deletions) {
+            check_path(path)?;
+            if !seen.insert(path) {
+                let message = format!("{path:?} is listed twice");
                 return Err(Error::invalid(message));
             }
         }
         Ok(())
+    }
+}
+
+/// A full Git object ID.
+pub fn check_oid(id: &str) -> Result<(), Error> {
+    if id.len() == 40 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Ok(())
+    } else {
+        Err(Error::invalid("that is not a full commit or file ID"))
     }
 }
 

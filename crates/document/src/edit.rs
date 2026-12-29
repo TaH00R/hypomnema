@@ -39,6 +39,12 @@ pub enum Edit {
     RenameProject {
         title: String,
     },
+    /// Uses other folders and moves everything in the old ones.
+    SetFolders {
+        content: String,
+        simulations: String,
+        assets: String,
+    },
     /// `id` is used only if the folder had no `_module.json`.
     RenameModule {
         path: String,
@@ -81,6 +87,8 @@ pub enum EditError {
     IntoItself,
     #[error("give the chapter {0:?} a title first")]
     UntitledModule(String),
+    #[error("there is already a file at {0:?}")]
+    Occupied(String),
     #[error("{0:?} has a problem that must be fixed first")]
     Damaged(String),
 }
@@ -176,6 +184,23 @@ impl Editor {
                 config.title = checked_title(&title)?;
                 self.write(CONFIG_FILE.into(), &config)
             }
+            Edit::SetFolders {
+                content,
+                simulations,
+                assets,
+            } => {
+                let mut config = read_config(&self.after)?;
+                let old = config.layout.clone();
+                config.layout = Layout {
+                    content,
+                    simulations,
+                    assets,
+                    extra: old.extra.clone(),
+                };
+                check_layout(&config.layout)?;
+                self.move_folders(&old, &config.layout)?;
+                self.write(CONFIG_FILE.into(), &config)
+            }
             Edit::RenameModule { path, title, id } => {
                 let title = checked_title(&title)?;
                 self.find_module(&path)?;
@@ -209,6 +234,32 @@ impl Editor {
                 Ok(())
             }
         }
+    }
+
+    fn move_folders(&mut self, old: &Layout, new: &Layout) -> Result<()> {
+        let folders = [
+            (&old.content, &new.content),
+            (&old.simulations, &new.simulations),
+            (&old.assets, &new.assets),
+        ];
+        let target = |path: &str| {
+            folders.iter().find_map(|(from, to)| {
+                let rest = path.strip_prefix(from.as_str())?.strip_prefix('/')?;
+                Some(format!("{to}/{rest}"))
+            })
+        };
+        // All out first, so that folders can also swap places.
+        let (moving, staying): (Files, Files) = std::mem::take(&mut self.after)
+            .into_iter()
+            .partition(|(path, _)| target(path).is_some());
+        self.after = staying;
+        for (path, text) in moving {
+            let path = target(&path).expect("checked above");
+            if self.after.insert(path.clone(), text).is_some() {
+                return Err(EditError::Occupied(path));
+            }
+        }
+        Ok(())
     }
 
     fn add_page(&mut self, mut page: Page, parent: Option<&str>) -> Result<()> {

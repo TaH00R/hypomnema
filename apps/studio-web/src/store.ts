@@ -8,7 +8,9 @@ import {
   type Folders,
 } from "@hypomnema/core";
 import { openDB, type DBSchema, type IDBPTransaction } from "idb";
+import type { Link } from "./github";
 import { newId } from "./ids";
+import { diff } from "./sync";
 
 export interface StoredFile {
   workspace: string;
@@ -22,6 +24,8 @@ export interface StoredFile {
 /** `id` is only for this browser: the same project may be opened twice. */
 export interface Workspace {
   id: string;
+  /** The GitHub repository it is saved to. */
+  link?: Link;
 }
 
 interface Schema extends DBSchema {
@@ -183,3 +187,35 @@ export const saveFile = (workspace: string, path: string, source: string, expect
     await files.put({ ...current, source, revision: expected + 1 });
     return expected + 1;
   });
+
+export const getLink = async (workspace: string) =>
+  (await (await db).get("workspaces", workspace))?.link;
+
+export const setLink = (workspace: string, link: Link) =>
+  write(async (tx) => {
+    // Not brought back if it was deleted in another tab.
+    if (await tx.objectStore("workspaces").get(workspace)) {
+      await tx.objectStore("workspaces").put({ id: workspace, link });
+    }
+  });
+
+/** Takes over changes from GitHub, if the workspace is still as it was when compared. */
+export const applyRemote = (workspace: string, compared: Files, changes: Change[], link: Link) =>
+  write(async (tx) => {
+    const files = toFiles(await tx.objectStore("files").getAll(inside(workspace)));
+    if (diff(compared, files).length > 0) {
+      throw new Error("the workspace was changed in another tab. Please start again.");
+    }
+    await store(tx, workspace, changes);
+    await tx.objectStore("workspaces").put({ id: workspace, link });
+  });
+
+/** Creates a workspace from a project on GitHub. */
+export async function openRemote(link: Link): Promise<string> {
+  const id = newId("w");
+  await write(async (tx) => {
+    await tx.objectStore("workspaces").put({ id, link });
+    await store(tx, id, diff({}, link.base));
+  });
+  return id;
+}

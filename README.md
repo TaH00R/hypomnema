@@ -69,6 +69,8 @@ in `services/github-auth/.env`, which Git ignores, then run it from that folder 
 the callback URL `http://localhost:8787/callback` and *Contents: read and write*. Other settings are in
 `src/config.rs`. Its tests use a fake GitHub and need no credentials.
 
+`pnpm dev` uses this local broker. A build shows GitHub features only if `BROKER_URL` is set.
+
 ## Layout
 
 ```text

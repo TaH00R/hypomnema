@@ -10,6 +10,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { errorText } from "./autosave";
 import { ItemDialog, NewItemDialog, WorkspaceDialog } from "./dialogs";
+import { brokerUrl } from "./github";
+import { GitHubDialog, takeReturnAddress } from "./GitHubDialog";
 import { PageEditor, type OpenPage } from "./PageEditor";
 import {
   createWorkspace,
@@ -28,7 +30,7 @@ type Open =
   | { kind: "damaged"; path: string; source: string; reason: string };
 
 type DialogState =
-  | { kind: "newPage" | "newChapter" | "newWorkspace" | "workspace" }
+  | { kind: "newPage" | "newChapter" | "newWorkspace" | "workspace" | "saveToGitHub" | "openFromGitHub" }
   | { kind: "item"; item: Item };
 
 export function App() {
@@ -104,7 +106,8 @@ export function App() {
     void attempt(async () => {
       await loadCore();
       await prepare();
-      const [id = "", path] = location.hash.slice(1).split("/").map(decodeURIComponent);
+      const returning = takeReturnAddress();
+      const [id = "", path] = (location.hash || returning || "").slice(1).split("/").map(decodeURIComponent);
       const all = await listWorkspaces();
       const known = all.find((workspace) => workspace.id === id);
       const { id: workspace } = known ?? all[0]!;
@@ -126,10 +129,16 @@ export function App() {
   const edit = async (edit: Edit, id?: string) => {
     if (!(await mayLeave())) return;
     await editWorkspace(workspace, edit);
+    await showChanges(id);
+  };
+
+  /** `reopen`: the open page's own content may have changed too. */
+  const showChanges = async (id?: string, reopen = false) => {
     const project = await refresh(workspace);
     if (!project) return close();
     if (id === undefined) {
-      if (!currentPath || findItem(project, (item) => item.path === currentPath)) return;
+      if (!currentPath) return;
+      if (!reopen && findItem(project, (item) => item.path === currentPath)) return;
       // The page moved with this edit, or was deleted.
       id = current?.kind === "page" ? current.page.id : undefined;
     }
@@ -236,6 +245,18 @@ export function App() {
             </>
           )}
         </div>
+        {brokerUrl && (
+          <div className="actions">
+            {project && (
+              <button onClick={() => leaveTo(async () => openDialog({ kind: "saveToGitHub" }))}>
+                Save to GitHub
+              </button>
+            )}
+            <button onClick={() => leaveTo(async () => openDialog({ kind: "openFromGitHub" }))}>
+              Open from GitHub
+            </button>
+          </div>
+        )}
         {project && list(project.children)}
         {project && project.issues.length > 0 && (
           <details className="issues">
@@ -289,6 +310,15 @@ export function App() {
           project={project}
           item={dialog.item}
           onEdit={edit}
+          onClose={closeDialog}
+        />
+      )}
+      {(dialog?.kind === "saveToGitHub" || dialog?.kind === "openFromGitHub") && (
+        <GitHubDialog
+          key={dialog.opening}
+          workspace={dialog.kind === "saveToGitHub" ? workspace : undefined}
+          onChanged={() => showChanges(undefined, true)}
+          onOpened={showWorkspace}
           onClose={closeDialog}
         />
       )}

@@ -1,0 +1,371 @@
+import {
+  suggestLayout,
+  type Change,
+  type Files,
+  type Folders,
+  type Suggestion,
+} from "@hypomnema/core";
+import { useEffect, useState } from "react";
+import { errorText } from "./autosave";
+import { Dialog } from "./dialogs";
+import {
+  brokerUrl,
+  commit,
+  GitHubError,
+  isInside,
+  listRepositories,
+  listTree,
+  readHead,
+  readRemote,
+  signOut,
+  type Link,
+  type Remote,
+  type Repository,
+} from "./github";
+import { applyRemote, editWorkspace, getLink, openRemote, readFiles, setLink } from "./store";
+import { diff, merge, type Merge } from "./sync";
+
+type Step =
+  | { at: "loading" }
+  | { at: "signedOut" }
+  | { at: "failed"; reason: string }
+  | { at: "pick"; repositories: Repository[] }
+  | { at: "folders"; link: Link; suggestion: Suggestion; taken: string[]; isPrivate: boolean }
+  | { at: "merge"; link: Link; remote: Remote; mine: Files; merge: Merge }
+  | { at: "review"; link: Link; mine: Files; changes: Change[]; isPrivate: boolean }
+  | { at: "done"; text: string };
+
+const TITLES: Record<Step["at"], string> = {
+  loading: "Contacting GitHub…",
+  signedOut: "Connect to GitHub",
+  failed: "GitHub",
+  pick: "Choose a repository",
+  folders: "Choose folders",
+  merge: "Get changes from GitHub",
+  review: "Save to GitHub",
+  done: "GitHub",
+};
+
+const ACTIONS: Partial<Record<Step["at"], string>> = {
+  failed: "Try again",
+  pick: "Continue",
+  folders: "Continue",
+  merge: "Get changes",
+};
+
+interface Props {
+  /** The workspace to save, or `undefined` to open one from GitHub. */
+  workspace: string | undefined;
+  /** Called after the files of the workspace were changed. */
+  onChanged: () => Promise<void>;
+  onOpened: (workspace: string) => Promise<void>;
+  onClose: () => void;
+}
+
+export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props) {
+  const [step, setStep] = useState<Step>({ at: "loading" });
+  const [note, setNote] = useState<string>();
+  const [chosen, setChosen] = useState(0);
+  const [branch, setBranch] = useState("");
+  const [folders, setFolders] = useState<Folders>();
+  const [message, setMessage] = useState("Update lessons");
+  /** Conflicting files where the author prefers GitHub's version. */
+  const [theirs, setTheirs] = useState<string[]>([]);
+
+  const pick = async () => {
+    const repositories = await listRepositories();
+    setChosen(0);
+    setBranch(repositories[0]?.default_branch ?? "");
+    setStep({ at: "pick", repositories });
+  };
+
+  /** Compares the workspace with GitHub and shows what to do next. */
+  const compare = async (workspace: string, link: Link) => {
+    const { head, private: isPrivate } = await readHead(link);
+    const mine = await readFiles(workspace);
+    if (head !== link.head) {
+      const remote = await readRemote(link, head, link.base);
+      const lost = remote.skipped.find((path) => path in link.base);
+      if (lost) throw new Error(`${lost} on GitHub is no longer a text file. Fix it there first`);
+      const merged = merge(link.base, mine, remote.base);
+      if (merged.incoming.length > 0 || merged.conflicts.length > 0) {
+        setTheirs([]);
+        return setStep({ at: "merge", link, remote, mine, merge: merged });
+      }
+      link = { ...link, ...remote };
+      await setLink(workspace, link);
+    }
+    const changes = diff(link.base, mine);
+    if (changes.length === 0) {
+      return setStep({ at: "done", text: "Everything is saved on GitHub." });
+    }
+    const blocked = changes.find(({ path }) => link.skipped.includes(path));
+    if (blocked) {
+      throw new Error(`GitHub already has another file at ${blocked.path}. Rename one of them first`);
+    }
+    setStep({ at: "review", link, mine, changes, isPrivate });
+  };
+
+  const start = async () => {
+    try {
+      setStep({ at: "loading" });
+      const link = workspace && (await getLink(workspace));
+      if (workspace && link) await compare(workspace, link);
+      else await pick();
+    } catch (error) {
+      if (error instanceof GitHubError && error.code === "signedOut") setStep({ at: "signedOut" });
+      else setStep({ at: "failed", reason: errorText(error) });
+    }
+  };
+  useEffect(() => void start(), []);
+
+  /** Does what the current step's main button says. Resolves to `false` to stay open. */
+  const next = async (): Promise<boolean> => {
+    switch (step.at) {
+      case "failed":
+        await start();
+        return false;
+      case "pick": {
+        const { owner, name } = step.repositories[chosen]!;
+        const place = { owner, name, branch: branch.trim() };
+        const { head, private: isPrivate } = await readHead(place);
+        if (!workspace) {
+          const remote = await readRemote(place, head);
+          await onOpened(await openRemote({ ...place, ...remote }));
+          return true;
+        }
+        const paths = (await listTree(place, head)).map(({ path }) => path);
+        const suggestion = suggestLayout(paths);
+        if (suggestion.repository === "project") {
+          throw new Error("this repository already holds a project. Use “Open from GitHub” instead");
+        }
+        const link = { ...place, head, base: {}, skipped: [] };
+        const { content, simulations, assets } = suggestion.layout;
+        setFolders({ content, simulations, assets });
+        setMessage("Add lessons");
+        setStep({ at: "folders", link, suggestion, taken: paths, isPrivate });
+        return false;
+      }
+      case "folders": {
+        if (!workspace || !folders) return true;
+        await editWorkspace(workspace, { type: "setFolders", ...folders });
+        await onChanged();
+        const mine = await readFiles(workspace);
+        const taken = step.taken.find((path) => path in mine);
+        if (taken) throw new Error(`the repository already has a file at ${taken}. Choose another folder`);
+        const skipped = step.taken.filter((path) => isInside(folders, path));
+        const link = { ...step.link, skipped };
+        await setLink(workspace, link);
+        setStep({ at: "review", link, mine, changes: diff({}, mine), isPrivate: step.isPrivate });
+        return false;
+      }
+      case "merge": {
+        if (!workspace) return true;
+        const { link, remote, mine, merge } = step;
+        const wanted = merge.conflicts.filter(({ path }) => theirs.includes(path));
+        const updated = { ...link, ...remote };
+        await applyRemote(workspace, mine, [...merge.incoming, ...wanted], updated);
+        await onChanged();
+        setNote(undefined);
+        await compare(workspace, updated);
+        return false;
+      }
+      case "review": {
+        if (!workspace) return true;
+        const { link, mine, changes } = step;
+        const files = changes.flatMap(({ path, source }) =>
+          source === null ? [] : [{ path, content: source }],
+        );
+        const deletions = changes.filter(({ source }) => source === null).map(({ path }) => path);
+        try {
+          const { head } = await commit(link, link.head, message, files, deletions);
+          await setLink(workspace, { ...link, head, base: mine });
+        } catch (error) {
+          if (!(error instanceof GitHubError) || error.code !== "stale") throw error;
+          setNote("Someone saved to GitHub in the meantime. Nothing was overwritten.");
+          await compare(workspace, link);
+          return false;
+        }
+        setNote(undefined);
+        setStep({ at: "done", text: "Saved to GitHub." });
+        return false;
+      }
+      default:
+        return true;
+    }
+  };
+
+  const nothingToPick = step.at === "pick" && step.repositories.length === 0;
+  const action = step.at === "review" ? "Save to GitHub" : ACTIONS[step.at];
+  return (
+    <Dialog
+      title={TITLES[step.at]}
+      {...(action && !nothingToPick && { action })}
+      cancel={step.at === "done" ? "Close" : "Cancel"}
+      onSubmit={next}
+      onClose={onClose}
+    >
+      {note && <p role="status">{note}</p>}
+      {step.at === "signedOut" && (
+        <>
+          <p>GitHub will ask which repositories HYPOMNEMA may use. You can change that later.</p>
+          <a
+            className="button"
+            href={`${brokerUrl}/login`}
+            onClick={() => sessionStorage.setItem(RETURN_TO, location.hash)}
+          >
+            Connect to GitHub
+          </a>
+        </>
+      )}
+      {step.at === "failed" && (
+        <p role="alert" className="error">
+          {step.reason}
+        </p>
+      )}
+      {nothingToPick && (
+        <p>HYPOMNEMA has no access to any repository yet. Allow one in GitHub’s settings.</p>
+      )}
+      {step.at === "pick" && !nothingToPick && (
+        <>
+          <label>
+            Repository
+            <select
+              value={chosen}
+              onChange={(event) => {
+                const index = Number(event.target.value);
+                setChosen(index);
+                setBranch(step.repositories[index]!.default_branch);
+              }}
+            >
+              {step.repositories.map(({ owner, name, private: isPrivate }, index) => (
+                <option key={`${owner}/${name}`} value={index}>
+                  {owner}/{name} ({isPrivate ? "private" : "public"})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Branch
+            <input required value={branch} onChange={(event) => setBranch(event.target.value)} />
+          </label>
+        </>
+      )}
+      {step.at === "folders" && folders && (
+        <>
+          {!step.isPrivate && <PublicWarning />}
+          {step.suggestion.repository === "empty" ? (
+            <p>This repository is empty, so the standard folders fit well.</p>
+          ) : (
+            <>
+              <p>This repository already holds other work. It will be left exactly as it is:</p>
+              <ul>
+                {step.suggestion.folders.map(({ path, kind }) => (
+                  <li key={path}>
+                    {path} <span className="hint">({kind})</span>
+                  </li>
+                ))}
+              </ul>
+              <p>Your lessons get their own place. You can change it:</p>
+            </>
+          )}
+          {(["content", "simulations", "assets"] as const).map((key) => (
+            <label key={key}>
+              {{ content: "Pages", simulations: "Simulations", assets: "Images and files" }[key]}
+              <input
+                required
+                value={folders[key]}
+                onChange={(event) => setFolders({ ...folders, [key]: event.target.value.trim() })}
+              />
+            </label>
+          ))}
+        </>
+      )}
+      {step.at === "merge" && (
+        <>
+          <p>There are newer changes on GitHub.</p>
+          <ChangeList changes={step.merge.incoming} known={step.mine} />
+          {step.merge.conflicts.length > 0 && (
+            <fieldset>
+              <legend>Changed both here and on GitHub. Which version do you want to keep?</legend>
+              {step.merge.conflicts.map(({ path, source }) => (
+                <label key={path}>
+                  {path}
+                  <select
+                    value={theirs.includes(path) ? "theirs" : "mine"}
+                    onChange={({ target }) =>
+                      setTheirs((paths) => [
+                        ...paths.filter((other) => other !== path),
+                        ...(target.value === "theirs" ? [path] : []),
+                      ])
+                    }
+                  >
+                    <option value="mine">
+                      {path in step.mine ? "Mine" : "Mine (deleted)"}; GitHub’s stays in its history
+                    </option>
+                    <option value="theirs">
+                      {source === null ? "GitHub’s (deleted)" : "GitHub’s"}; my changes to it are lost
+                    </option>
+                  </select>
+                </label>
+              ))}
+            </fieldset>
+          )}
+        </>
+      )}
+      {step.at === "review" && (
+        <>
+          {!step.isPrivate && <PublicWarning />}
+          <p>
+            These files change in {step.link.owner}/{step.link.name} ({step.link.branch}). Nothing else
+            is touched.
+          </p>
+          <ChangeList changes={step.changes} known={step.link.base} />
+          <label>
+            Description of this change
+            <input
+              required
+              maxLength={100}
+              value={message}
+              onChange={(event) => setMessage(event.target.value)}
+            />
+          </label>
+        </>
+      )}
+      {step.at === "done" && <p role="status">{step.text}</p>}
+      {(step.at === "pick" || step.at === "done") && (
+        <button type="button" onClick={() => void signOut().then(start, start)}>
+          Sign out of GitHub
+        </button>
+      )}
+    </Dialog>
+  );
+}
+
+/** Where to go back to after signing in, because GitHub returns to the start page. */
+const RETURN_TO = "hypomnema-return-to";
+
+export function takeReturnAddress(): string | null {
+  const address = sessionStorage.getItem(RETURN_TO);
+  sessionStorage.removeItem(RETURN_TO);
+  return address;
+}
+
+const PublicWarning = () => (
+  <p className="error">
+    This repository is public. Anyone can read everything you save there, including pages marked
+    private.
+  </p>
+);
+
+function ChangeList({ changes, known }: { changes: Change[]; known: Files }) {
+  return (
+    <ul className="changes">
+      {changes.map(({ path, source }) => (
+        <li key={path}>
+          {source === null ? "Deleted" : path in known ? "Changed" : "New"}: {path}
+        </li>
+      ))}
+    </ul>
+  );
+}

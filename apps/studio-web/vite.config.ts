@@ -1,8 +1,15 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
+/**
+ * The GitHub broker (D13). The development server uses a local one; a build has GitHub
+ * features only if BROKER_URL is set.
+ */
+const brokerUrl = (command: string) =>
+  process.env["BROKER_URL"] ?? (command === "serve" ? "http://localhost:8787" : "");
+
 /** A meta tag, because GitHub Pages cannot send headers. */
-const POLICY = [
+const policy = (broker: string) => [
   "default-src 'none'",
   "script-src 'self' 'wasm-unsafe-eval'",
   // Equations are positioned with inline styles.
@@ -10,22 +17,28 @@ const POLICY = [
   "font-src 'self' data:",
   "img-src 'self' data: blob:",
   // `data:` covers small fonts that the build inlines; "Save as web page" reads them.
-  "connect-src 'self' data:",
+  `connect-src 'self' data: ${broker}`.trim(),
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ");
 
 /** Not used by the dev server, which needs inline scripts. */
-const securityPolicy: Plugin = {
+const securityPolicy = (broker: string): Plugin => ({
   name: "security-policy",
   apply: "build",
   transformIndexHtml: () => [
     {
       tag: "meta",
-      attrs: { "http-equiv": "Content-Security-Policy", content: POLICY },
+      attrs: { "http-equiv": "Content-Security-Policy", content: policy(broker) },
       injectTo: "head-prepend",
     },
   ],
-};
+});
 
-export default defineConfig({ plugins: [react(), securityPolicy] });
+export default defineConfig(({ command }) => {
+  const broker = brokerUrl(command);
+  return {
+    plugins: [react(), securityPolicy(broker)],
+    define: { __BROKER_URL__: JSON.stringify(broker) },
+  };
+});

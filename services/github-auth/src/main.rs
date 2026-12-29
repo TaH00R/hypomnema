@@ -27,8 +27,8 @@ use tower_http::cors::CorsLayer;
 use crate::{
     config::Config,
     error::Error,
-    github::{GitHub, Repository},
-    input::{Commit, check_branch, check_repository},
+    github::{GitHub, Head, Repository, Tree},
+    input::{Blobs, Commit, check_branch, check_oid, check_repository},
     session::Sessions,
 };
 
@@ -74,6 +74,8 @@ async fn main() {
         .route("/logout", post(logout))
         .route("/api/repositories", get(repositories))
         .route("/api/repositories/{owner}/{name}/head", get(head))
+        .route("/api/repositories/{owner}/{name}/tree", get(tree))
+        .route("/api/repositories/{owner}/{name}/files", post(files))
         .route("/api/repositories/{owner}/{name}/commits", post(commit))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .route_layer(middleware::from_fn_with_state(app.clone(), guard))
@@ -192,7 +194,7 @@ async fn repositories(
 }
 
 #[derive(Deserialize)]
-struct Head {
+struct Branch {
     branch: String,
 }
 
@@ -200,13 +202,47 @@ async fn head(
     State(app): Shared,
     headers: HeaderMap,
     Path((owner, name)): Path<(String, String)>,
-    Query(Head { branch }): Query<Head>,
-) -> Result<Json<Value>, Error> {
+    Query(Branch { branch }): Query<Branch>,
+) -> Result<Json<Head>, Error> {
     let token = app.token(&headers)?;
     check_repository(&owner, &name)?;
     check_branch(&branch)?;
     let head = app.github.head(&app.config, &token, &owner, &name, &branch);
-    Ok(Json(json!({ "head": head.await? })))
+    Ok(Json(head.await?))
+}
+
+#[derive(Deserialize)]
+struct AtCommit {
+    commit: String,
+}
+
+async fn tree(
+    State(app): Shared,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+    Query(AtCommit { commit }): Query<AtCommit>,
+) -> Result<Json<Tree>, Error> {
+    let token = app.token(&headers)?;
+    check_repository(&owner, &name)?;
+    check_oid(&commit)?;
+    let tree = app.github.tree(&app.config, &token, &owner, &name, &commit);
+    Ok(Json(tree.await?))
+}
+
+/// Changes nothing; a POST only because the list of files can be long.
+async fn files(
+    State(app): Shared,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+    Json(wanted): Json<Blobs>,
+) -> Result<Json<Value>, Error> {
+    let token = app.token(&headers)?;
+    check_repository(&owner, &name)?;
+    wanted.check()?;
+    let texts = app
+        .github
+        .texts(&app.config, &token, &owner, &name, &wanted.blobs);
+    Ok(Json(json!({ "texts": texts.await? })))
 }
 
 async fn commit(

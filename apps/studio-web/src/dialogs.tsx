@@ -6,8 +6,11 @@ import { findItem, flatten, parentOf } from "./tree";
 
 interface DialogProps {
   title: string;
-  action: string;
-  onSubmit: () => Promise<void>;
+  /** Label of the main button; without one there is only the cancel button. */
+  action?: string;
+  cancel?: string;
+  /** Resolve to `false` to stay open. */
+  onSubmit: () => Promise<boolean | void>;
   onClose: () => void;
   /** Adds a delete button that asks once more. */
   remove?: { warning: string; onRemove: () => Promise<void> };
@@ -15,7 +18,7 @@ interface DialogProps {
 }
 
 /** A form in a modal window. Stays open and says why if its action fails. */
-function Dialog({ title, action, onSubmit, onClose, remove, children }: DialogProps) {
+export function Dialog({ title, action, cancel = "Cancel", onSubmit, onClose, remove, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const [error, setError] = useState<string>();
@@ -25,12 +28,12 @@ function Dialog({ title, action, onSubmit, onClose, remove, children }: DialogPr
     ref.current?.showModal();
   }, []);
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<boolean | void>) => {
     if (busy) return;
     setBusy(true);
     try {
       setError(undefined);
-      await action();
+      if ((await action()) === false) return setBusy(false);
       // Closing it ourselves gives focus back to the button that opened it.
       ref.current?.close();
     } catch (error) {
@@ -54,11 +57,13 @@ function Dialog({ title, action, onSubmit, onClose, remove, children }: DialogPr
           </p>
         )}
         <div className="actions">
-          <button type="submit" disabled={busy}>
-            {action}
-          </button>
+          {action && (
+            <button type="submit" disabled={busy}>
+              {busy ? "Working…" : action}
+            </button>
+          )}
           <button type="button" onClick={() => ref.current?.close()}>
-            Cancel
+            {cancel}
           </button>
           {remove && !asking && (
             <button type="button" className="danger" onClick={() => setAsking(true)}>

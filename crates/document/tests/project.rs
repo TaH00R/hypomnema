@@ -261,6 +261,33 @@ fn unsafe_or_overlapping_folders_are_refused() {
 }
 
 #[test]
+fn folders_can_change_and_take_their_files_along() {
+    let mut files = course();
+    files.insert("assets/a.svg".into(), "<svg/>".into());
+    let set = |content: &str, assets: &str| {
+        json!({"type": "setFolders", "content": content,
+        "simulations": "simulations", "assets": assets})
+    };
+    let after = edit(&files, set("course/content", "content")).unwrap();
+    assert_eq!(outline(&after), outline(&files));
+    assert_eq!(after.len(), files.len());
+    assert_eq!(after["content/a.svg"], "<svg/>");
+    assert_eq!(after["course/content/algebra/sketch.txt"], "not ours");
+    assert_eq!(after["models/train.py"], files["models/train.py"]);
+    let back = edit(&after, set("content", "assets")).unwrap();
+    assert_eq!(outline(&back), outline(&files));
+    assert_eq!(
+        changed(&files, &back),
+        ["hypomnema.config.json".to_owned()].into()
+    );
+
+    files.insert("models/home.page.json".into(), "theirs".into());
+    let error = edit(&files, set("models", "assets")).unwrap_err();
+    assert!(error.contains("already a file"), "{error}");
+    assert!(edit(&files, set(".github", "assets")).is_err());
+}
+
+#[test]
 fn newer_projects_are_not_opened() {
     let config = json!({"schemaVersion": 2, "id": "w", "title": "T"}).to_string();
     let files = Files::from([("hypomnema.config.json".into(), config)]);

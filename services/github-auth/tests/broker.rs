@@ -62,10 +62,15 @@ async fn fake_github() -> (String, Arc<Mutex<Fake>>) {
         let mut fake = fake.lock().unwrap();
         let variables = &body["variables"];
         let input = &variables["input"];
-        let reply = if input.is_null() {
+        let reply = if !variables["f0"].is_null() {
+            let text = json!({"text": "é\n", "isBinary": false, "isTruncated": false});
+            let image = json!({"text": null, "isBinary": true, "isTruncated": false});
+            let long = json!({"text": "cut o", "isBinary": false, "isTruncated": true});
+            json!({"data": {"repository": {"f0": text, "f1": image, "f2": long, "f3": null}}})
+        } else if input.is_null() {
             let known = variables["name"] == "notes" && variables["ref"] == "refs/heads/main";
             let found = known.then(|| json!({"target": {"oid": fake.head}}));
-            json!({"data": {"repository": {"ref": found}}})
+            json!({"data": {"repository": {"isPrivate": true, "ref": found}}})
         } else if input["expectedHeadOid"] == fake.head.as_str() {
             fake.commits.push(input.clone());
             fake.head = NEXT.into();
@@ -84,6 +89,12 @@ async fn fake_github() -> (String, Arc<Mutex<Fake>>) {
     let repositories = json!({"repositories": [{
         "name": "notes", "private": true, "default_branch": "main", "owner": {"login": "ada"}
     }]});
+    let entry = |path: &str, mode: &str| json!({"path": path, "mode": mode, "type": "blob", "sha": NEXT, "size": 3});
+    let tree = json!({"truncated": false, "tree": [
+        entry("content/a.page.json", "100644"), entry("run.sh", "100755"), entry("link", "120000"),
+        {"path": "content", "mode": "040000", "type": "tree", "sha": NEXT},
+        {"path": "module", "mode": "160000", "type": "commit", "sha": NEXT},
+    ]});
     let router = Router::new()
         .route("/login/oauth/access_token", post(exchange))
         .route("/graphql", post(graphql))
@@ -91,6 +102,10 @@ async fn fake_github() -> (String, Arc<Mutex<Fake>>) {
         .route(
             "/user/installations/7/repositories",
             get(|| async { Json(repositories) }),
+        )
+        .route(
+            &format!("/repos/ada/notes/git/trees/{START}"),
+            get(|| async { Json(tree) }),
         )
         .route("/applications/client-id/token", delete(revoke))
         .with_state(fake.clone());
@@ -267,7 +282,7 @@ async fn signing_in_and_committing_works_without_showing_secrets() {
     assert_eq!(listed[0]["owner"], "ada");
     let path = "/api/repositories/ada/notes/head?branch=main";
     let head: Value = broker.get(path).await.json().await.unwrap();
-    assert_eq!(head["head"], START);
+    assert_eq!(head, json!({"head": START, "private": true}));
 
     let (status, body) = broker.commit(|_| ()).await;
     assert_eq!((status, &body["head"]), (200, &json!(NEXT)));
@@ -299,6 +314,54 @@ async fn signing_in_and_committing_works_without_showing_secrets() {
     ] {
         assert!(!printed.contains(private), "{private} was printed");
     }
+}
+
+#[tokio::test]
+async fn files_are_listed_read_and_deleted() {
+    let mut broker = Broker::start().await;
+    let files = "/api/repositories/ada/notes/files";
+    let wanted = json!({"blobs": [START, NEXT, START, NEXT]});
+    assert_eq!(broker.post(files, Some(STUDIO), &wanted).await.0, 401);
+    broker.sign_in().await;
+
+    let tree = format!("/api/repositories/ada/notes/tree?commit={START}");
+    let tree: Value = broker.get(&tree).await.json().await.unwrap();
+    let paths: Vec<_> = tree["files"].as_array().unwrap().iter().collect();
+    // Links and submodules are left out.
+    assert_eq!(paths.len(), 2);
+    assert_eq!(
+        *paths[0],
+        json!({"path": "content/a.page.json", "id": NEXT, "size": 3})
+    );
+    assert_eq!(tree["truncated"], false);
+
+    let (status, body) = broker.post(files, Some(STUDIO), &wanted).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["texts"], json!(["é\n", null, null, null]));
+    for bad in [json!([]), json!(["main"]), json!(vec![START; 51])] {
+        let (status, _) = broker
+            .post(files, Some(STUDIO), &json!({ "blobs": bad }))
+            .await;
+        assert_eq!(status, 400);
+    }
+    let bad = "/api/repositories/ada/notes/tree?commit=main";
+    assert_eq!(broker.get(bad).await.status(), 400);
+
+    for path in ["../x", ".github/x", "content/a.page.json"] {
+        // The last one is also being written.
+        let (status, _) = broker.commit(|b| b["deletions"] = json!([path])).await;
+        assert!([400, 403].contains(&status), "{path}");
+    }
+    let (status, _) = broker
+        .commit(|b| {
+            b["files"] = json!([]);
+            b["deletions"] = json!(["old.json"]);
+        })
+        .await;
+    assert_eq!(status, 200);
+    let commit = broker.github.lock().unwrap().commits[0].clone();
+    let expected = json!({"additions": [], "deletions": [{"path": "old.json"}]});
+    assert_eq!(commit["fileChanges"], expected);
 }
 
 #[tokio::test]
@@ -404,7 +467,7 @@ async fn unsafe_requests_never_reach_github() {
         assert_eq!(status, 400, "{branch:?}");
     }
     let file = json!({"path": "a", "content": ""});
-    for files in [json!([]), json!([file, file]), json!(vec![&file; 101])] {
+    for files in [json!([]), json!([file, file]), json!(vec![&file; 501])] {
         assert_eq!(broker.commit(|b| b["files"] = files.clone()).await.0, 400);
     }
     assert_eq!(

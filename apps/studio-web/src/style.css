@@ -39,6 +39,11 @@ dialog h2 { margin: 0 0 0.75rem; font-size: 1.1rem; overflow-wrap: anywhere; }
 dialog label { display: grid; margin-bottom: 0.75rem; font-size: 0.875rem; }
 dialog input { padding: 0.25rem 0.5rem; }
 .button { display: inline-block; }
+a.button { text-decoration: none; }
+dialog ul { margin: 0 0 0.75rem; padding-left: 1.25rem; overflow-wrap: anywhere; font-size: 0.875rem; }
+dialog .changes { max-height: 30vh; overflow-y: auto; }
+dialog fieldset { margin: 0 0 0.75rem; border: 1px solid var(--line); border-radius: 6px; }
+dialog select { width: 100%; }
 .button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
 .bar {

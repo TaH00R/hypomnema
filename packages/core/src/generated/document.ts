@@ -9,7 +9,7 @@ export type Change = { path: string, source: string | null, };
  * A change to the structure of a project. `parent` is a module's folder, or `null` for the
  * top level. New IDs come from the caller, because this crate has no randomness.
  */
-export type Edit = { "type": "addPage", source: string, parent: string | null, } | { "type": "newPage", id: string, title: string, parent: string | null, } | { "type": "newModule", id: string, title: string, parent: string | null, } | { "type": "renameProject", title: string, } | { "type": "renameModule", path: string, title: string, id: string, } | { "type": "move", path: string, parent: string | null, index: number, } | { "type": "remove", path: string, };
+export type Edit = { "type": "addPage", source: string, parent: string | null, } | { "type": "newPage", id: string, title: string, parent: string | null, } | { "type": "newModule", id: string, title: string, parent: string | null, } | { "type": "renameProject", title: string, } | { "type": "setFolders", content: string, simulations: string, assets: string, } | { "type": "renameModule", path: string, title: string, id: string, } | { "type": "move", path: string, parent: string | null, index: number, } | { "type": "remove", path: string, };
 
 export type Folder = { path: string, kind: FolderKind, };
 

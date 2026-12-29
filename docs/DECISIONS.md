@@ -150,6 +150,24 @@ IndexedDB holds one record per file, by workspace and path, so a workspace is th
   twice changes. What cannot be read is kept as it is and shown as damaged.
 - **Text files only for now.** Images need their own storage when the first asset feature arrives.
 
+### D16. Saving to GitHub (2026-12-29)
+A workspace remembers its repository, branch, the commit it last agreed with, and the text of every project file at
+that commit (the base).
+
+- **Only project files change.** The review lists every file before anything is sent. A deletion can only be a file
+  that was in the base. Files we cannot read, such as images, are left alone, and a new file may not replace one.
+- **Newer work on GitHub is merged per file** against the base. If a file changed on both sides, the author picks one.
+  Keeping their own is the default, because GitHub's version stays in its history. Merging inside a file is Phase 5.
+- **A commit whose reply was lost** needs nothing special: both sides then hold the same text, so nothing is left to
+  save (see D13).
+- **Files are read by Git ID at one exact commit,** and the ID is computed again from the text received. This finds
+  unchanged files without reading them and refuses text that did not arrive exactly.
+- **Symbolic links and submodules are ignored.** Repositories need at least one commit, because GitHub's commit
+  mutation needs a head to build on.
+- **Public repositories get a warning** each time, because `visibility: private` only affects the published site.
+- **GitHub features exist only if the build has a broker address** (`BROKER_URL`), which is also the only other
+  address the content security policy allows.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

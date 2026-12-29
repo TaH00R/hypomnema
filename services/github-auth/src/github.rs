@@ -28,6 +28,27 @@ pub struct Repository {
     default_branch: String,
 }
 
+#[derive(Serialize)]
+pub struct Head {
+    pub head: String,
+    /// Checked every time, because a repository can be made public later.
+    pub private: bool,
+}
+
+#[derive(Serialize)]
+pub struct Tree {
+    files: Vec<Entry>,
+    /// The repository is so large that GitHub left files out.
+    truncated: bool,
+}
+
+#[derive(Serialize)]
+struct Entry {
+    path: String,
+    id: String,
+    size: u64,
+}
+
 impl GitHub {
     pub fn new() -> Self {
         let client = Client::builder()
@@ -131,18 +152,90 @@ impl GitHub {
         owner: &str,
         name: &str,
         branch: &str,
-    ) -> Result<String, Error> {
+    ) -> Result<Head, Error> {
         const QUERY: &str = "query($owner: String!, $name: String!, $ref: String!) {
-            repository(owner: $owner, name: $name) { ref(qualifiedName: $ref) { target { oid } } }
+            repository(owner: $owner, name: $name) {
+                isPrivate
+                ref(qualifiedName: $ref) { target { oid } }
+            }
         }";
         let variables = json!({
             "owner": owner, "name": name, "ref": format!("refs/heads/{branch}"),
         });
         let reply = self.graphql(config, token, QUERY, variables).await?;
-        reply["data"]["repository"]["ref"]["target"]["oid"]
-            .as_str()
-            .map(str::to_owned)
-            .ok_or_else(Error::not_found)
+        let repository = &reply["data"]["repository"];
+        let head = repository["ref"]["target"]["oid"].as_str();
+        Ok(Head {
+            head: head.ok_or_else(Error::not_found)?.to_owned(),
+            private: repository["isPrivate"].as_bool().unwrap_or(false),
+        })
+    }
+
+    /// All ordinary files at a commit. Leaves out symbolic links and submodules, which
+    /// could point anywhere.
+    pub async fn tree(
+        &self,
+        config: &Config,
+        token: &str,
+        owner: &str,
+        name: &str,
+        commit: &str,
+    ) -> Result<Tree, Error> {
+        let base = &config.github_api_url;
+        let url = format!("{base}/repos/{owner}/{name}/git/trees/{commit}?recursive=1");
+        let reply = send(self.client.get(url).bearer_auth(token)).await?;
+        let files = list(&reply["tree"]).iter().filter_map(|entry| {
+            let ordinary = matches!(entry["mode"].as_str()?, "100644" | "100755");
+            ordinary.then_some(())?;
+            Some(Entry {
+                path: entry["path"].as_str()?.to_owned(),
+                id: entry["sha"].as_str()?.to_owned(),
+                size: entry["size"].as_u64()?,
+            })
+        });
+        Ok(Tree {
+            files: files.collect(),
+            // Missing means that we cannot be sure we have everything.
+            truncated: reply["truncated"].as_bool().unwrap_or(true),
+        })
+    }
+
+    /// Texts of files by ID, in the same order; `None` for anything that is not text.
+    pub async fn texts(
+        &self,
+        config: &Config,
+        token: &str,
+        owner: &str,
+        name: &str,
+        ids: &[String],
+    ) -> Result<Vec<Option<String>>, Error> {
+        let mut variables = json!({ "owner": owner, "name": name });
+        let mut parameters = String::from("$owner: String!, $name: String!");
+        let mut fields = String::new();
+        for (i, id) in ids.iter().enumerate() {
+            variables[format!("f{i}")] = json!(id);
+            parameters += &format!(", $f{i}: GitObjectID!");
+            fields += &format!("f{i}: object(oid: $f{i}) {{ ...text }} ");
+        }
+        let query = format!(
+            "query({parameters}) {{ repository(owner: $owner, name: $name) {{ {fields} }} }}
+            fragment text on Blob {{ text isBinary isTruncated }}"
+        );
+        let reply = self.graphql(config, token, &query, variables).await?;
+        let repository = &reply["data"]["repository"];
+        if !repository.is_object() {
+            return Err(Error::not_found());
+        }
+        // Otherwise a failed read would look like a file that is not text.
+        if !list(&reply["errors"]).is_empty() {
+            return Err(Error::github("GitHub could not read some of the files"));
+        }
+        let text = |i: usize| {
+            let blob = &repository[format!("f{i}")];
+            let whole = blob["isTruncated"] == false && blob["isBinary"] != true;
+            whole.then(|| blob["text"].as_str().map(str::to_owned))?
+        };
+        Ok((0..ids.len()).map(text).collect())
     }
 
     /// Adds one commit, only if the branch still points to `commit.expected_head`. GitHub
@@ -163,6 +256,8 @@ impl GitHub {
             .iter()
             .map(|file| json!({ "path": file.path, "contents": STANDARD.encode(&file.content) }))
             .collect();
+        let delete = |path: &String| json!({ "path": path });
+        let deletions: Vec<Value> = commit.deletions.iter().map(delete).collect();
         let variables = json!({ "input": {
             "branch": {
                 "repositoryNameWithOwner": format!("{owner}/{name}"),
@@ -170,7 +265,7 @@ impl GitHub {
             },
             "expectedHeadOid": commit.expected_head,
             "message": { "headline": commit.message },
-            "fileChanges": { "additions": additions },
+            "fileChanges": { "additions": additions, "deletions": deletions },
         }});
         let reply = self.graphql(config, token, MUTATION, variables).await?;
         let created = &reply["data"]["createCommitOnBranch"]["commit"]["oid"];
@@ -179,7 +274,7 @@ impl GitHub {
         }
         // GitHub does not document its error for a moved branch, so look at the branch itself.
         let head = self.head(config, token, owner, name, &commit.branch);
-        let head = head.await?;
+        let head = head.await?.head;
         if head != commit.expected_head {
             return Err(Error::stale(head));
         }

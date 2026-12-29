@@ -21,12 +21,12 @@ published pages.
 | 8 | SVG, images and embeds | Script inside SVG, tracking images | Planned: sanitize SVG, show it as an image, no remote images by default | Phase 2 asset tests |
 | 9 | Running code examples | Reads pages or tokens, contacts servers, freezes the tab | D11: opaque origin, no network, worker, time and output limits; runs only on request | `sandbox.spec.ts` |
 | 10 | Running simulations | Endless or huge work | No general code; fixed step counts and a budget (D10) | `graph.rs`: runaway; `simulation.test.ts` |
-| 11 | Two tabs or devices | Newer work is overwritten | Revision check on every save; commits name the head they are based on | `studio.spec.ts`, `workspaces.spec.ts`: stale tab; `broker.rs`: stale commit |
+| 11 | Two tabs or devices | Newer work is overwritten | Revision check on every save; commits name the head they are based on; per-file merge | `studio.spec.ts`, `workspaces.spec.ts`: stale tab; `broker.rs`: stale commit; `github.spec.ts` |
 | 12 | Publishing | A private page goes public | Private by default, unknown visibility counts as private, publishing is a separate step that lists files | `page.rs`: visibility; Phase 4 export tests |
 | 13 | Studio to GitHub broker | Another site acts as the user (CSRF), replayed logins, open redirects | Strict cookies, exact origin check, `state` that works once and only in the browser that started it, PKCE, fixed return address | `broker.rs`: other sites; sign-in links |
 | 14 | Broker to GitHub | Broker reaches repositories or hosts it should not | Fixed hosts, no redirects followed, user tokens limited by GitHub to what both person and app can reach, checked names and paths, size limits | `broker.rs`: unsafe requests |
 | 15 | Broker secrets and logs | App key or page content leaks | Secret only from the environment, tokens only in memory, logs hold route patterns and status codes | `broker.rs`: without showing secrets |
-| 16 | Content from a shared repository | A co-author's commit attacks the studio | Treated exactly like an opened file (1 to 5) | Phase 5 import tests |
+| 16 | Content from a shared repository | A co-author's commit attacks the studio | Treated exactly like an opened file (1 to 5); folders checked in Rust; Git IDs verified | `github.spec.ts`: broken project. Phase 5 import tests |
 | 17 | Page content to native commands | Content calls file or process commands in the desktop or mobile app | Planned: few narrow commands, validated paths, no access from the sandbox frame or remote pages | P0.8 command tests |
 | 18 | Our own builds | A bad dependency or CI action | Lockfiles, actions pinned by commit, read-only CI token. Planned: dependency audit | CI; Phase 7 audit |
 
