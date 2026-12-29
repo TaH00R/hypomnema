@@ -40,7 +40,7 @@ const READ: &str = r#"(() => {
     if (!editor) { page?.click(); return ""; }
     if (!editor.querySelector(".katex")) return "";
     return [document.querySelector(".title").value, editor.querySelector("p").textContent,
-        editor.querySelector("textarea").value].join(" | ");
+        editor.querySelector("annotation").textContent].join(" | ");
 })()"#;
 
 fn main() {
