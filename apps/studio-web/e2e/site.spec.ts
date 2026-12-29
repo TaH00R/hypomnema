@@ -241,6 +241,51 @@ for (const { theme, colorScheme } of LOOKS) {
   });
 }
 
+for (const [layout, name] of [["list", "Contents list"], ["guide", "Guide"], ["paper", "Research paper"]] as const) {
+  test(`the ${layout} layout leads everywhere and is accessible in every theme`, async ({ page, context }) => {
+    test.slow();
+    await seed(page, TUTORIAL);
+    await openSite(page);
+    await page.getByRole("radio", { name: new RegExp(`^${name}`) }).check();
+    await page.getByRole("checkbox", { name: "Number chapters and sections" }).check();
+    await page.getByLabel("Authors").fill("Ada Example, Alan <b>Sample</b>");
+    await page.getByLabel("Authors").blur();
+    const site = preview(page);
+    await expect(site.locator(".authors")).toHaveText("Ada Example, Alan <b>Sample</b>");
+    await expect(site.locator("html")).toHaveAttribute("data-layout", layout);
+    await expect(site.locator("html")).toHaveAttribute("data-numbered", "true");
+    const { server, origin } = await serve(await downloadSite(page), "/");
+    const reader = await context.newPage();
+    await reader.goto(origin);
+    // One click from the start page.
+    await reader.locator("main").getByRole("link", { name: "1.1.1 Vectors" }).click();
+    await expect(reader.getByRole("heading", { level: 1 })).toHaveText("1.1.1 Vectors");
+    const heading = await reader.locator("h2", { hasText: "Angle" }).evaluate((e) => getComputedStyle(e, "::before").content);
+    expect(heading).toContain("1.1.1.");
+    await expect(reader.getByRole("navigation", { name: "On this page" })).toBeVisible();
+    await expect(reader.getByRole("navigation", { name: "All pages" })).toHaveCount(layout === "guide" ? 1 : 0);
+    for (const path of ["/", "/mathematics/", "/mathematics/algebra/vectors/"]) {
+      await reader.goto(origin + path);
+      for (const theme of ["modern", "minimal", "textbook", "technical", "vivid"]) {
+        await reader.evaluate((theme) => (document.documentElement.dataset["theme"] = theme), theme);
+        for (const [colorScheme, width] of [["light", 1400], ["dark", 390]] as const) {
+          await reader.emulateMedia({ colorScheme });
+          await reader.setViewportSize({ width, height: 800 });
+          const { violations } = await new AxeBuilder({ page: reader }).analyze();
+          const found = violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html.slice(0, 120))]);
+          expect(found, `${theme} ${path} ${width}`).toEqual([]);
+          const overflow = await reader.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          expect(overflow, `${theme} ${path} ${width}`).toBeLessThanOrEqual(0);
+        }
+      }
+    }
+    server.close();
+    await page.reload();
+    await openSite(page);
+    await expect(page.getByRole("radio", { name: new RegExp(`^${name}`) })).toBeChecked();
+  });
+}
+
 test("every app theme is readable, and the choice is kept", async ({ page }) => {
   await seed(page, TUTORIAL);
   await openSite(page);

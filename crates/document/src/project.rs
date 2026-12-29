@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use hypomnema_schema::{
-    COLORS, Layout, Module, PROJECT_SCHEMA_VERSION, Page, ProjectConfig, Severity, Site, THEMES,
-    is_safe_path, is_valid_id, parse_page, validate_page,
+    COLORS, LAYOUTS, Layout, Module, PROJECT_SCHEMA_VERSION, Page, ProjectConfig, Severity, Site,
+    THEMES, is_safe_path, is_valid_id, parse_page, validate_page,
 };
 use serde::Serialize;
 
@@ -32,13 +32,34 @@ pub struct Project {
         ts(type = "{ content: string, simulations: string, assets: string }")
     )]
     pub layout: Layout,
-    #[cfg_attr(
-        test,
-        ts(type = "{ theme: string, color: string, description: string }")
-    )]
-    pub site: Site,
+    pub site: SiteStyle,
     pub children: Vec<Item>,
     pub issues: Vec<ProjectIssue>,
+}
+
+/// The config's [`Site`] with every field, also those that its file leaves out.
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "document.ts"))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SiteStyle {
+    pub theme: String,
+    pub color: String,
+    pub description: String,
+    pub layout: String,
+    pub numbered: bool,
+    pub authors: String,
+}
+
+impl From<Site> for SiteStyle {
+    fn from(site: Site) -> Self {
+        Self {
+            theme: site.theme,
+            color: site.color,
+            description: site.description,
+            layout: site.layout,
+            numbered: site.numbered,
+            authors: site.authors,
+        }
+    }
 }
 
 #[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "document.ts"))]
@@ -124,9 +145,14 @@ pub fn load(files: &Files) -> Result<Project, ProjectError> {
         loader.error(CONFIG_FILE, "the project title is empty");
     }
     let site = config.site.unwrap_or_default();
-    if !THEMES.contains(&site.theme.as_str()) {
-        let message = format!("the theme {:?} is not known", site.theme);
-        loader.report(CONFIG_FILE, Severity::Warning, message);
+    for (kind, name, known) in [
+        ("theme", &site.theme, &THEMES[..]),
+        ("website layout", &site.layout, &LAYOUTS),
+    ] {
+        if !known.contains(&name.as_str()) {
+            let message = format!("the {kind} {name:?} is not known");
+            loader.report(CONFIG_FILE, Severity::Warning, message);
+        }
     }
     loader.check_color(CONFIG_FILE, &site.color);
     let children = loader.folder(&config.layout.content, &config.children, CONFIG_FILE);
@@ -134,7 +160,7 @@ pub fn load(files: &Files) -> Result<Project, ProjectError> {
         id: config.id,
         title: config.title,
         layout: config.layout,
-        site,
+        site: site.into(),
         children,
         issues: loader.issues,
     })

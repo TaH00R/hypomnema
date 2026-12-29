@@ -275,6 +275,13 @@ All are blocks of version 1; none changes an earlier one.
 - **Wrong formulas are not page errors.** The block shows what is wrong and where, and the page can still be saved.
 - **Templates belong to the studio,** not to the engine or the format. A lesson keeps its own copy.
 
+### D24. Website layouts (2026-12-29)
+- **A layout arranges pages, a theme styles them,** and any two work together. The layouts are `cards`, `list`, `guide`
+  and `paper`: names from a fixed list, like themes, in `site.layout`.
+- **Numbers are made when the website is built** and never stored, so moving a page cannot leave a wrong one.
+- **`layout`, `numbered` and `authors` are left out of the file while unused,** so existing projects do not change. The
+  studio always gets every field.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

@@ -147,14 +147,33 @@ fn a_site_without_public_pages_or_with_bad_addresses_is_not_ready() {
 #[test]
 fn style_and_visibility_edits_change_only_what_they_name() {
     let mut files = tutorial();
-    let set =
-        json!({"type": "setSite", "theme": "technical", "color": "green", "description": " New "});
+    let set = json!({"type": "setSite", "theme": "technical", "color": "green", "description": " New ",
+            "layout": "cards", "numbered": false, "authors": ""});
     assert_eq!(edit(&mut files, set), Ok(1));
     assert!(files["hypomnema.config.json"].contains("\"later\": 1"));
     let site = load(&files).unwrap().site;
     assert_eq!(
         (site.theme.as_str(), site.description.as_str()),
         ("technical", "New")
+    );
+    // The studio needs every field, even those that the file leaves out.
+    let project = serde_json::to_value(load(&files).unwrap()).unwrap();
+    assert_eq!(project["site"]["layout"], "cards");
+    assert_eq!(project["site"]["numbered"], false);
+    // What is not used is not written.
+    for field in ["\"layout\": \"cards\"", "numbered", "authors"] {
+        assert!(!files["hypomnema.config.json"].contains(field), "{field}");
+    }
+    let paper = |layout: &str| {
+        json!({"type": "setSite", "theme": "textbook", "color": "blue", "description": "",
+            "layout": layout, "numbered": true, "authors": " A. Author "})
+    };
+    assert!(edit(&mut files, paper("../x")).is_err());
+    assert_eq!(edit(&mut files, paper("paper")), Ok(1));
+    let plan = plan_site(&files).unwrap();
+    assert_eq!(
+        (plan.layout.as_str(), plan.numbered, plan.authors.as_str()),
+        ("paper", true, "A. Author")
     );
 
     let describe = |color: Value| {

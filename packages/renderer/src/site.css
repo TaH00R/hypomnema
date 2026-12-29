@@ -75,7 +75,7 @@ main { grid-column: 2; grid-row: 1; min-width: 0; }
 .trail a:hover { text-decoration: underline; }
 .trail a + a::before { content: "/"; display: inline-block; margin: 0 0.5rem; color: var(--muted); }
 .hyp-page { max-width: none; padding: 0; font: 1.0625rem/1.7 var(--body); }
-.hyp-page h1, .intro h1 { margin: 0 0 1.25rem; font-size: 2.25rem; line-height: 1.15; letter-spacing: -0.015em; }
+.intro h1 { margin: 0 0 1.25rem; font-size: 2.25rem; line-height: 1.15; letter-spacing: -0.015em; }
 .hyp-page h2 { margin: 2.5rem 0 0.75rem; font-size: 1.5rem; }
 .hyp-page h3 { margin: 2rem 0 0.5rem; font-size: 1.1875rem; }
 .hyp-page code { background: var(--panel); }
@@ -104,16 +104,72 @@ main { grid-column: 2; grid-row: 1; min-width: 0; }
 .turn [rel="next"] { grid-column: 2; text-align: right; }
 footer { padding: 1.5rem; border-top: 1px solid var(--line); color: var(--muted); font: 0.875rem/1.5 var(--label); text-align: center; }
 
+.label { margin: 0 0 0.75rem; font-size: 1.1875rem; }
+.authors { font-weight: 600; }
+.number { margin-right: 0.35em; font-variant-numeric: tabular-nums; }
+.contents > li { padding: 0.55rem 0; border-top: 1px solid var(--line); }
+.contents a { color: var(--text); text-decoration: none; }
+.contents a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 0.2em; }
+.contents .module > a { color: var(--accent); font-size: 1.125rem; font-weight: 600; }
+.contents p { max-width: 40rem; margin: 0.15rem 0 0; color: var(--muted); font-size: 0.9375rem; }
+.contents .contents { margin: 0.4rem 0 0; padding-left: 1.25rem; }
+.contents .contents > li { padding: 0.25rem 0; border: 0; }
+.contents .contents .module > a { font-size: 1rem; }
+
+/* Only the larger headings: deeper numbers are hard to read. */
+[data-numbered] {
+  .hyp-page { counter-reset: h2; }
+  .hyp-page h2 { counter-increment: h2; counter-reset: h3; }
+  .hyp-page h3 { counter-increment: h3; }
+  .hyp-page h2::before { content: var(--number, "") counter(h2) "\2002"; }
+  .hyp-page h3::before { content: var(--number, "") counter(h2) "." counter(h3) "\2002"; }
+  .outline ul { counter-reset: h2; }
+  .outline [data-level="2"] { counter-increment: h2; counter-reset: h3; }
+  .outline [data-level="3"] { counter-increment: h3; }
+  .outline [data-level="2"] a::before { content: var(--number, "") counter(h2) "\2002"; }
+  .outline [data-level="3"] a::before { content: var(--number, "") counter(h2) "." counter(h3) "\2002"; }
+}
+
+/* Contents list: the start page is one column of text. */
+[data-layout="list"] .start { grid-template-columns: minmax(0, 46rem); }
+
+/* Guide: all pages are always beside the text. */
+[data-layout="guide"] {
+  .layout { grid-template-columns: 17rem minmax(0, 44rem) 13rem; }
+  .start main { grid-column: 2; }
+  .side > ul > li > ul { margin-left: 0.6rem; padding-left: 0.6rem; border-left: 1px solid var(--line); }
+  .side > ul > li + li { margin-top: 0.35rem; }
+  .hero { padding-top: 0; }
+  .hero h1 { font-size: clamp(2rem, 5vw, 2.75rem); }
+}
+
+/* Research paper: one narrow column, with the contents in it. */
+[data-layout="paper"] {
+  .top { position: static; justify-content: center; border: 0; }
+  /* The title is right below. */
+  .top:has(.brand[aria-current]) { display: none; }
+  .layout { grid-template-columns: minmax(0, 42rem); }
+  main { grid-column: 1; }
+  .hero { text-align: center; }
+  .hero h1 { font-size: clamp(1.875rem, 5vw, 2.5rem); letter-spacing: -0.01em; }
+  .hero .label { margin: 2rem 0 0; font-size: 1rem; }
+  .hero p { margin-inline: auto; font-size: 1.0625rem; }
+  .hero .label + p { margin-top: 0.4rem; text-align: left; font-style: normal; }
+  .outline { position: static; max-height: none; margin: 0 0 2rem; padding: 0.9rem 1.1rem; border: 1px solid var(--line); border-radius: var(--radius); font-size: 0.9375rem; }
+}
+
 @media (max-width: 75rem) {
   .layout { grid-template-columns: 14rem minmax(0, 44rem); }
   .start { grid-template-columns: minmax(0, 60rem); }
   .outline { display: none; }
+  [data-layout="guide"] .layout { grid-template-columns: 15rem minmax(0, 44rem); }
+  [data-layout="paper"] .outline { display: block; }
 }
 @media (max-width: 52rem) {
   .top { flex-wrap: wrap; }
   .layout { display: block; padding-top: 1.5rem; }
   .side { position: static; max-height: none; margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
-  .hyp-page h1, .intro h1 { font-size: 1.875rem; }
+  .intro h1 { font-size: 1.875rem; }
 }
 @media print {
   .top, .side, .outline, .turn, .trail, .skip, footer { display: none; }
@@ -145,14 +201,15 @@ footer { padding: 1.5rem; border-top: 1px solid var(--line); color: var(--muted)
   --line: light-dark(#dcdcd3, #383833);
   --radius: 3px; --weight: 600;
   .hyp-page { font-size: 1.125rem; }
-  .hyp-page h1, .intro h1 { padding-bottom: 0.75rem; border-bottom: 3px double var(--line); letter-spacing: 0; }
+  .intro h1 { padding-bottom: 0.75rem; border-bottom: 3px double var(--line); letter-spacing: 0; }
   .hero { text-align: center; }
   .hero h1 { letter-spacing: -0.01em; }
   .hero p { margin-inline: auto; font-style: italic; }
   .start .hyp-page { margin-inline: auto; }
   .cards { display: block; max-width: 44rem; margin: 0 auto; counter-reset: chapter; }
   .cards > li { padding: 1rem 0 1rem 3rem; border: 0; border-bottom: 1px solid var(--line); counter-increment: chapter; }
-  .cards > li::before { content: counter(chapter); position: absolute; left: 0; color: var(--accent); font-size: 1.75rem; line-height: 1.2; }
+  &[data-numbered] .cards > li { padding-left: 0; }
+  &:not([data-numbered]) .cards > li::before { content: counter(chapter); position: absolute; left: 0; color: var(--accent); font-size: 1.75rem; line-height: 1.2; }
 }
 
 /* Technical: monospaced labels, square corners, a visible grid. */
@@ -165,7 +222,7 @@ footer { padding: 1.5rem; border-top: 1px solid var(--line); color: var(--muted)
   --radius: 0px; --weight: 600;
   .hyp-page { font-size: 1rem; }
   .top nav a, .side, .cards ul { font-size: 0.8125rem; }
-  .hyp-page h1, .intro h1 { font-size: 1.75rem; letter-spacing: -0.03em; }
+  .intro h1 { font-size: 1.75rem; letter-spacing: -0.03em; }
   .hyp-page h2 { font-size: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
   .hero h1 { font-size: clamp(1.75rem, 5vw, 2.75rem); letter-spacing: -0.05em; }
   .hero p { font-size: 1.0625rem; }

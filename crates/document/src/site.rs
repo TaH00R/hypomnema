@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use hypomnema_schema::{COLORS, PAGE_SCHEMA_VERSION, THEMES, is_valid_slug, parse_page};
+use hypomnema_schema::{COLORS, LAYOUTS, PAGE_SCHEMA_VERSION, THEMES, is_valid_slug, parse_page};
 use serde::Serialize;
 
 use crate::{Files, Item, ItemKind, Project, ProjectError, load, project::last_name};
@@ -20,6 +20,9 @@ pub struct SitePlan {
     pub description: String,
     pub theme: String,
     pub color: String,
+    pub layout: String,
+    pub numbered: bool,
+    pub authors: String,
     /// The public top-level page with one of [`HOME`] as its slug. Its text opens the start page.
     pub home: Option<SiteEntry>,
     /// Everything else, in reading order.
@@ -86,6 +89,9 @@ pub fn plan_site(files: &Files) -> Result<SitePlan, ProjectError> {
         title,
         description: site.description,
         theme: known(&site.theme, &THEMES),
+        layout: known(&site.layout, &LAYOUTS),
+        numbered: site.numbered,
+        authors: site.authors,
         color,
         home,
         entries,

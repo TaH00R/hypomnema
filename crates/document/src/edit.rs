@@ -1,8 +1,9 @@
 use std::collections::HashSet;
 
 use hypomnema_schema::{
-    COLORS, Layout, Module, PAGE_SCHEMA_VERSION, PROJECT_SCHEMA_VERSION, Page, ProjectConfig,
-    SchemaError, Status, THEMES, Visibility, is_valid_id, parse_page, to_canonical_json,
+    COLORS, LAYOUTS, Layout, Module, PAGE_SCHEMA_VERSION, PROJECT_SCHEMA_VERSION, Page,
+    ProjectConfig, SchemaError, Status, THEMES, Visibility, is_valid_id, parse_page,
+    to_canonical_json,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
@@ -58,6 +59,9 @@ pub enum Edit {
         theme: String,
         color: String,
         description: String,
+        layout: String,
+        numbered: bool,
+        authors: String,
     },
     /// How a chapter appears on the website. `color` is `null` to use the one around it.
     DescribeModule {
@@ -106,7 +110,7 @@ pub enum EditError {
     IntoItself,
     #[error("give the chapter {0:?} a title first")]
     UntitledModule(String),
-    #[error("{0:?} is not a known theme or color")]
+    #[error("{0:?} is not a known theme, color or layout")]
     UnknownStyle(String),
     #[error("there is already a file at {0:?}")]
     Occupied(String),
@@ -250,7 +254,11 @@ impl Editor {
                 theme,
                 color,
                 description,
+                layout,
+                numbered,
+                authors,
             } => {
+                check_style(&LAYOUTS, &layout)?;
                 check_style(&THEMES, &theme)?;
                 check_style(&COLORS, &color)?;
                 let mut config = read_config(&self.after)?;
@@ -258,6 +266,9 @@ impl Editor {
                 site.theme = theme;
                 site.color = color;
                 site.description = description.trim().to_owned();
+                site.layout = layout;
+                site.numbered = numbered;
+                site.authors = authors.trim().to_owned();
                 self.write(CONFIG_FILE.into(), &config)
             }
             Edit::DescribeModule {

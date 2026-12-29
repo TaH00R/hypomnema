@@ -30,12 +30,28 @@ pub struct Site {
     /// One of [`COLORS`].
     pub color: String,
     pub description: String,
+    /// One of [`LAYOUTS`]. The later fields are left out of the file while they are unused.
+    #[serde(skip_serializing_if = "is_first_layout")]
+    pub layout: String,
+    /// Numbers for chapters, pages and headings.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub numbered: bool,
+    /// Who wrote it, as readers should see it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub authors: String,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
 
 /// The first one is the default.
 pub const THEMES: [&str; 5] = ["modern", "minimal", "textbook", "technical", "vivid"];
+
+/// How the pages of the website are arranged. The first one is the default.
+pub const LAYOUTS: [&str; 4] = ["cards", "list", "guide", "paper"];
+
+fn is_first_layout(layout: &str) -> bool {
+    layout == LAYOUTS[0]
+}
 
 /// Names instead of values, because each one has a readable light and dark version. The
 /// first one is the default.
@@ -49,6 +65,9 @@ impl Default for Site {
             theme: THEMES[0].into(),
             color: COLORS[0].into(),
             description: String::new(),
+            layout: LAYOUTS[0].into(),
+            numbered: false,
+            authors: String::new(),
             extra: Map::new(),
         }
     }

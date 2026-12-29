@@ -144,6 +144,20 @@ test("demo: writing", async ({ page }) => {
   await film.save("demo-writing");
 });
 
+test("website layouts", async ({ page }) => {
+  await start(page);
+  await button(page, "Website").click();
+  await page.getByLabel("Authors").fill("Ada Example and Alan Sample");
+  await page.getByLabel("Authors").blur();
+  await page.getByRole("checkbox", { name: "Number chapters and sections" }).check();
+  for (const [layout, theme] of [["Contents list", "Minimal"], ["Guide", "Modern"], ["Research paper", "Textbook"]]) {
+    await page.getByRole("radio", { name: new RegExp(`^${layout}`) }).check();
+    await page.getByRole("radio", { name: new RegExp(`^${theme}`) }).check();
+    await expect(site(page).locator("html")).toHaveAttribute("data-theme", theme!.toLowerCase());
+    if (layout !== "Contents list") await shot(page, `layout-${layout!.split(" ")[0]!.toLowerCase()}`);
+  }
+});
+
 test("demo: website", async ({ page }) => {
   await start(page);
   await openPage(page, /^Vectors/);

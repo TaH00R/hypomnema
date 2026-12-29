@@ -51,12 +51,28 @@ Readers move the sliders and see the result at once, in the preview and on your 
 
 1. Press **Website** at the bottom left.
 2. Tick the pages you want on it. All others stay private and are not mentioned anywhere on the website.
-3. Choose a theme and a color. A chapter can have its own color and introduction: press **⋯** beside it.
+3. Choose a layout, a theme and a color. A chapter can have its own color and introduction: press **⋯** beside it.
 4. Look around in the preview, as a computer or a phone would show it.
 
 ![Choosing the pages of the website](guide/website.png)
 
 Chapters become sections with their own menu. A page named “Home” opens the website.
+
+### Layouts
+
+| Layout | Good for | What it looks like |
+|---|---|---|
+| Cards | Courses | A card for each chapter |
+| Contents list | Notes | Everything listed on the first page |
+| Guide | Manuals | A menu of all pages stays beside the text |
+| Research paper | Articles | One column, with authors and an abstract on top |
+
+Every layout works with every theme. **Number chapters and sections** adds numbers such as 1.2 everywhere, and **Authors**
+shows who wrote it.
+
+![The guide layout](guide/layout-guide.png)
+
+![The research paper layout](guide/layout-research.png)
 
 | Modern | Minimal | Textbook |
 | --- | --- | --- |

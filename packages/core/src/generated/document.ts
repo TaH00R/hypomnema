@@ -9,7 +9,7 @@ export type Change = { path: string, source: string | null, };
  * A change to the structure of a project. `parent` is a module's folder, or `null` for the
  * top level. New IDs come from the caller, because this crate has no randomness.
  */
-export type Edit = { "type": "addPage", source: string, parent: string | null, } | { "type": "newPage", id: string, title: string, parent: string | null, } | { "type": "newModule", id: string, title: string, parent: string | null, } | { "type": "renameProject", title: string, } | { "type": "setFolders", content: string, simulations: string, assets: string, } | { "type": "renameModule", path: string, title: string, id: string, } | { "type": "setSite", theme: string, color: string, description: string, } | { "type": "describeModule", path: string, description: string, color: string | null, } | { "type": "setPublic", paths: Array<string>, public: boolean, } | { "type": "move", path: string, parent: string | null, index: number, } | { "type": "remove", path: string, };
+export type Edit = { "type": "addPage", source: string, parent: string | null, } | { "type": "newPage", id: string, title: string, parent: string | null, } | { "type": "newModule", id: string, title: string, parent: string | null, } | { "type": "renameProject", title: string, } | { "type": "setFolders", content: string, simulations: string, assets: string, } | { "type": "renameModule", path: string, title: string, id: string, } | { "type": "setSite", theme: string, color: string, description: string, layout: string, numbered: boolean, authors: string, } | { "type": "describeModule", path: string, description: string, color: string | null, } | { "type": "setPublic", paths: Array<string>, public: boolean, } | { "type": "move", path: string, parent: string | null, index: number, } | { "type": "remove", path: string, };
 
 export type Folder = { path: string, kind: FolderKind, };
 
@@ -34,7 +34,7 @@ description: string | null, color: string | null, children: Array<Item>, };
 
 export type ItemKind = "page" | "module";
 
-export type Project = { id: string, title: string, layout: { content: string, simulations: string, assets: string }, site: { theme: string, color: string, description: string }, children: Array<Item>, issues: Array<ProjectIssue>, };
+export type Project = { id: string, title: string, layout: { content: string, simulations: string, assets: string }, site: SiteStyle, children: Array<Item>, issues: Array<ProjectIssue>, };
 
 export type ProjectIssue = { path: string, severity: "error" | "warning", message: string, };
 
@@ -62,7 +62,7 @@ color: string, children: Array<SiteEntry>, };
  * What a website contains and where. Private pages, and chapters without public pages, are
  * left out completely, so whatever is built from this cannot reveal them.
  */
-export type SitePlan = { title: string, description: string, theme: string, color: string, 
+export type SitePlan = { title: string, description: string, theme: string, color: string, layout: string, numbered: boolean, authors: string, 
 /**
  * The public top-level page with one of [`HOME`] as its slug. Its text opens the start page.
  */
@@ -79,6 +79,11 @@ assets: string,
  * Reasons why the website cannot be built yet.
  */
 problems: Array<string>, };
+
+/**
+ * The config's [`Site`] with every field, also those that its file leaves out.
+ */
+export type SiteStyle = { theme: string, color: string, description: string, layout: string, numbered: boolean, authors: string, };
 
 /**
  * What we propose for a repository or folder. Only a proposal: the author decides.

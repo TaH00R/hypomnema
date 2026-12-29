@@ -21,6 +21,13 @@ import { siteStyles } from "./siteStyles";
 import { readFiles } from "./store";
 import { flatten } from "./tree";
 
+const LAYOUTS = [
+  ["cards", "Cards", "A card for each chapter. Good for courses"],
+  ["list", "Contents list", "Everything listed on the first page. Good for notes"],
+  ["guide", "Guide", "A menu of all pages stays beside the text. Good for manuals"],
+  ["paper", "Research paper", "One column that opens with a summary. Good for articles"],
+] as const;
+
 const THEMES = [
   ["modern", "Modern", "Clean, with soft cards"],
   ["minimal", "Minimal", "Only text and space"],
@@ -44,8 +51,8 @@ type Choices = Pick<Project, "site" | "children">;
 /** The choices as they will be after an edit. */
 function choose(choices: Choices, edit: Edit): Choices {
   if (edit.type === "setSite") {
-    const { theme, color, description } = edit;
-    return { ...choices, site: { theme, color, description } };
+    const { type: _, ...site } = edit;
+    return { ...choices, site };
   }
   if (edit.type !== "setPublic") return choices;
   const change = (items: Item[]): Item[] =>
@@ -63,6 +70,7 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
   const [{ site, children }, showChoice] = useOptimistic<Choices, Edit>(project, choose);
   const [error, setError] = useState<string>();
   const [description, setDescription] = useState(site.description);
+  const [authors, setAuthors] = useState(site.authors);
   const [built, setBuilt] = useState<{ plan: SitePlan; files: Files; styles: Styles }>();
   const [phone, setPhone] = useState(false);
   const [publish, setPublish] = useState(publishing);
@@ -89,8 +97,8 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
       }
     });
   const setSite = (part: Partial<Project["site"]>) => {
-    const { theme, color } = site;
-    edit({ type: "setSite", theme, color, description, ...part });
+    const { theme, color, layout, numbered } = site;
+    edit({ type: "setSite", theme, color, layout, numbered, description, authors, ...part });
   };
 
   const pages = flatten(children).filter(({ item }) => item.kind === "page" && item.id);
@@ -145,6 +153,32 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
             others stay private. A page named “Home” opens the website.
           </p>
           <PageChoice items={children} onEdit={edit} />
+          <h2>Layout</h2>
+          <fieldset className="choices themes">
+            <legend>Arrange pages as</legend>
+            {LAYOUTS.map(([layout, name, about]) => (
+              <label key={layout}>
+                <input
+                  type="radio"
+                  name="layout"
+                  checked={site.layout === layout}
+                  onChange={() => setSite({ layout })}
+                />
+                <span>
+                  <strong>{name}</strong>
+                  <span className="hint">{about}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={site.numbered}
+              onChange={({ target }) => setSite({ numbered: target.checked })}
+            />
+            Number chapters and sections
+          </label>
           <h2>Style</h2>
           <fieldset className="choices themes">
             <legend>Theme</legend>
@@ -166,14 +200,24 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
           <ColorField legend="Color" value={site.color} onChange={(color) => setSite({ color: color! })} />
           <p className="hint">Chapters can have their own color: press ⋯ beside a chapter.</p>
           <label className="field">
-            Short description
+            {site.layout === "paper" ? "Abstract" : "Short description"}
             <textarea
               rows={3}
-              maxLength={300}
+              maxLength={site.layout === "paper" ? 2000 : 300}
               placeholder="What will readers learn here?"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               onBlur={() => description.trim() !== site.description && setSite({})}
+            />
+          </label>
+          <label className="field">
+            Authors
+            <input
+              maxLength={300}
+              placeholder="Names, if you want to show them"
+              value={authors}
+              onChange={(event) => setAuthors(event.target.value)}
+              onBlur={() => authors.trim() !== site.authors && setSite({})}
             />
           </label>
         </section>

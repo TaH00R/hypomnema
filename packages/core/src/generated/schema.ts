@@ -90,7 +90,19 @@ theme: string,
 /**
  * One of [`COLORS`].
  */
-color: string, description: string, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+color: string, description: string, 
+/**
+ * One of [`LAYOUTS`]. The later fields are left out of the file while they are unused.
+ */
+layout: string, 
+/**
+ * Numbers for chapters, pages and headings.
+ */
+numbered: boolean, 
+/**
+ * Who wrote it, as readers should see it.
+ */
+authors: string, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 export type Status = "draft" | "ready" | "reviewed" | "published" | JsonValue;
 

@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 pub use edit::{Change, Edit, EditError, apply, free_name, new_project, slugify, taken_names};
 pub use layout::{Folder, FolderKind, Repository, Suggestion, suggest_layout};
-pub use project::{Item, ItemKind, Project, ProjectError, ProjectIssue, load};
+pub use project::{Item, ItemKind, Project, ProjectError, ProjectIssue, SiteStyle, load};
 pub use site::{SiteEntry, SitePlan, plan_site};
 
 /// Text files by path. Paths use `/` and are relative to the project.

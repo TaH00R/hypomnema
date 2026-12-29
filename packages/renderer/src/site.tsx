@@ -1,5 +1,5 @@
 import { parsePage, type Files, type Page, type SiteEntry, type SitePlan } from "@hypomnema/core";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { imageData } from "./images";
 import { PageView, renderText } from "./PageView";
@@ -116,12 +116,25 @@ export function renderSitePage(
   const current = (other: SiteEntry) => (other.url === url ? ("page" as const) : undefined);
   const nameOf = (other: SiteEntry) => (other.url === "" ? plan.title : other.title);
 
+  const numbers = plan.numbered ? numberEntries(plan.entries) : new Map<string, string>();
+  const number = numbers.get(url);
+  const nameWithNumber = (other: SiteEntry) => {
+    const number = numbers.get(other.url);
+    return number ? (
+      <>
+        <span className="number">{number}</span> {other.title}
+      </>
+    ) : (
+      other.title
+    );
+  };
+
   const menu = (entries: SiteEntry[]): ReactNode => (
     <ul>
       {entries.map((other) => (
         <li key={other.url} className={other.kind}>
           <a href={link(other.url)} aria-current={current(other)}>
-            {other.title}
+            {nameWithNumber(other)}
           </a>
           {other.children.length > 0 && menu(other.children)}
         </li>
@@ -133,14 +146,14 @@ export function renderSitePage(
       {entries.map((other) => (
         <li key={other.url} className={other.kind} data-color={other.color}>
           <h2>
-            <a href={link(other.url)}>{other.title}</a>
+            <a href={link(other.url)}>{nameWithNumber(other)}</a>
           </h2>
           {other.description && <p>{other.description}</p>}
           {other.children.length > 0 && (
             <ul>
               {other.children.map((child) => (
                 <li key={child.url}>
-                  <a href={link(child.url)}>{child.title}</a>
+                  <a href={link(child.url)}>{nameWithNumber(child)}</a>
                 </li>
               ))}
             </ul>
@@ -148,6 +161,53 @@ export function renderSitePage(
         </li>
       ))}
     </ul>
+  );
+
+  /** Everything below, chapter by chapter. */
+  const contents = (entries: SiteEntry[]): ReactNode => (
+    <ul className="contents">
+      {entries.map((other) => (
+        <li key={other.url} className={other.kind} data-color={other.color}>
+          <a href={link(other.url)}>{nameWithNumber(other)}</a>
+          {other.description && <p>{other.description}</p>}
+          {other.children.length > 0 && contents(other.children)}
+        </li>
+      ))}
+    </ul>
+  );
+  const overview = (entries: SiteEntry[]) => {
+    if (plan.layout === "cards") return cards(entries);
+    if (entries.length === 0) return null;
+    return (
+      <section aria-label="Contents">
+        <h2 className="label">Contents</h2>
+        {contents(entries)}
+      </section>
+    );
+  };
+
+  const isGuide = plan.layout === "guide";
+  const isPaper = plan.layout === "paper";
+  // Their other parts lead everywhere already.
+  const hasSections = !isGuide && !isPaper && plan.entries.length > 0;
+  const outlineView = headings.length > 1 && !isStart && (
+    <nav className="outline" aria-label="On this page">
+      <p>On this page</p>
+      <ul>
+        {headings.map(({ id, level, text }) => (
+          <li key={id} data-level={level}>
+            <a href={`#${id}`}>{text}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+  const authors = plan.authors && <p className="authors">{plan.authors}</p>;
+  const title = !isStart && (
+    <div className="intro">
+      <h1>{nameWithNumber(entry)}</h1>
+      {entry.description && <p>{entry.description}</p>}
+    </div>
   );
 
   const body = (
@@ -159,7 +219,7 @@ export function renderSitePage(
         <a className="brand" href={link("")} aria-current={isStart ? "page" : undefined}>
           {plan.title}
         </a>
-        {plan.entries.length > 0 && (
+        {hasSections && (
           <nav aria-label="Sections">
             {plan.entries.map((other) => (
               <a
@@ -174,7 +234,10 @@ export function renderSitePage(
           </nav>
         )}
       </header>
-      <div className={isStart ? "layout start" : "layout"}>
+      <div
+        className={isStart ? "layout start" : "layout"}
+        style={number ? ({ "--number": `"${number}."` } as CSSProperties) : undefined}
+      >
         <main id="main">
           {trail.length > 0 && (
             <nav className="trail" aria-label="Where you are">
@@ -188,18 +251,17 @@ export function renderSitePage(
           {isStart ? (
             <div className="hero">
               <h1>{plan.title}</h1>
+              {isPaper && authors}
+              {isPaper && plan.description && <h2 className="label">Abstract</h2>}
               {plan.description && <p>{plan.description}</p>}
+              {!isPaper && authors}
             </div>
           ) : (
-            !page && (
-              <div className="intro">
-                <h1>{entry.title}</h1>
-                {entry.description && <p>{entry.description}</p>}
-              </div>
-            )
+            title
           )}
-          {page && <PageView page={page} titled={!isStart} findPage={findPage} findImage={findImage} />}
-          {isStart ? cards(plan.entries) : !page && cards(entry.children)}
+          {isPaper && outlineView}
+          {page && <PageView page={page} titled={false} findPage={findPage} findImage={findImage} />}
+          {isStart ? overview(plan.entries) : !page && overview(entry.children)}
           {!isStart && (
             <nav className="turn" aria-label="Previous and next">
               {previous && (
@@ -215,25 +277,22 @@ export function renderSitePage(
             </nav>
           )}
         </main>
-        {!isStart && section && section.children.length > 0 && (
+        {isGuide && plan.entries.length > 0 && (
+          <nav className="side" id="contents" aria-label="All pages">
+            {menu(plan.entries)}
+          </nav>
+        )}
+        {!isGuide && !isPaper && !isStart && section && section.children.length > 0 && (
           <nav className="side" id="contents" aria-label={section.title}>
             {menu([section])}
           </nav>
         )}
-        {headings.length > 1 && !isStart && (
-          <nav className="outline" aria-label="On this page">
-            <p>On this page</p>
-            <ul>
-              {headings.map(({ id, level, text }) => (
-                <li key={id} data-level={level}>
-                  <a href={`#${id}`}>{text}</a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
+        {!isPaper && outlineView}
       </div>
-      <footer>{plan.title}</footer>
+      <footer>
+        {plan.title}
+        {plan.authors && ` · ${plan.authors}`}
+      </footer>
     </>
   );
   const content = renderToStaticMarkup(body);
@@ -244,12 +303,19 @@ export function renderSitePage(
   return (
     "<!doctype html>\n" +
     renderToStaticMarkup(
-      <html lang="en" data-theme={plan.theme} data-color={isStart ? plan.color : entry.color}>
+      <html
+        lang="en"
+        data-theme={plan.theme}
+        data-layout={plan.layout}
+        data-numbered={plan.numbered || undefined}
+        data-color={isStart ? plan.color : entry.color}
+      >
         <head>
           <meta charSet="utf-8" />
           <meta httpEquiv="Content-Security-Policy" content={isLive ? PLAYER_POLICY : POLICY} />
           <meta name="viewport" content="width=device-width" />
           <meta name="referrer" content="strict-origin-when-cross-origin" />
+          {plan.authors && <meta name="author" content={plan.authors} />}
           {description && <meta name="description" content={description} />}
           <title>{isStart ? plan.title : `${entry.title} – ${plan.title}`}</title>
           {css === undefined ? (
@@ -266,6 +332,16 @@ export function renderSitePage(
       </html>,
     ) +
     "\n"
+  );
+}
+
+/** Such as `2.1` for the first page of the second chapter, by address. */
+function numberEntries(entries: SiteEntry[], before = ""): Map<string, string> {
+  return new Map(
+    entries.flatMap(({ url, children }, index) => {
+      const number = `${before}${index + 1}`;
+      return [[url, number] as const, ...numberEntries(children, `${number}.`)];
+    }),
   );
 }
 
