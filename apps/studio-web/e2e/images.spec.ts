@@ -216,7 +216,7 @@ test("pictures are saved to GitHub, published once, and read back", async ({ pag
   await publish();
   expect(broker.sites[0]!["site-files/images/maps/a b.png"]).toBe(png(1));
   expect(broker.kept).toBe(0);
-  await page.locator('.themes label:has-text("Vivid") input').click();
+  await page.getByRole("radio", { name: "Vivid" }).check();
   await expect(page.frameLocator("iframe").locator("html")).toHaveAttribute("data-theme", "vivid");
   await publish();
   expect(broker.kept).toBe(1);

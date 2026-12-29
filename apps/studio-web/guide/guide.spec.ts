@@ -108,7 +108,7 @@ test("website", async ({ page }) => {
   await site(page).locator(".cards").getByRole("link", { name: "Linear algebra" }).click();
   await site(page).locator(".cards").getByRole("link", { name: "Vectors" }).click();
   for (const theme of ["Modern", "Minimal", "Textbook", "Technical", "Vivid"]) {
-    await page.locator(`.themes label:has-text("${theme}") input`).click();
+    await page.getByRole("radio", { name: theme }).check();
     await expect(site(page).locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
     await page.waitForTimeout(350);
     await page.locator("iframe").screenshot({ path: `${OUTPUT}theme-${theme.toLowerCase()}.png` });
@@ -166,7 +166,7 @@ test("demo: website", async ({ page }) => {
   await film.show(1);
   await film.click(button(page, "Website"), 1.8);
   for (const theme of ["Textbook", "Technical", "Vivid"]) {
-    await film.click(page.locator(`.themes label:has-text("${theme}")`), 1.4);
+    await film.click(page.locator(`.tiles label:has-text("${theme}")`), 1.4);
   }
   await film.click(site(page).getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Mathematics" }), 1.6);
   await film.click(site(page).locator(".cards").getByRole("link", { name: "Linear algebra" }), 1.2);

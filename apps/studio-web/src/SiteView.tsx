@@ -2,7 +2,7 @@ import { planSite, runScene, type Edit, type Files, type Item, type Project, typ
 import { mountSimulation } from "@hypomnema/renderer/simulation";
 import { listPages, renderSite, renderSitePage, type Styles } from "@hypomnema/renderer/site";
 import { pack } from "./backup";
-import { Download, Monitor, Send, Smartphone } from "lucide-react";
+import { ChevronRight, Download, Monitor, Send, Smartphone } from "lucide-react";
 import {
   startTransition,
   useEffect,
@@ -27,6 +27,14 @@ const LAYOUTS = [
   ["guide", "Guide", "A menu of all pages stays beside the text. Good for manuals"],
   ["paper", "Research paper", "One column that opens with a summary. Good for articles"],
 ] as const;
+
+/** A drawing of each layout: filled boxes on 60 × 36. */
+const SKETCHES: Record<string, string> = {
+  cards: "M8 5h22v4H8zM8 14h13v17H8zM24 14h13v17H24zM40 14h12v17H40z",
+  list: "M8 5h22v4H8zM8 14h34v3H8zM13 20h30v2H13zM13 25h24v2H13zM13 30h27v2H13z",
+  guide: "M6 5h12v3H6zM6 11h12v2H6zM6 16h12v2H6zM6 21h12v2H6zM6 26h12v2H6zM24 5h18v4H24zM24 14h30v2H24zM24 19h30v2H24zM24 24h30v2H24zM24 29h20v2H24z",
+  paper: "M19 5h22v4H19zM24 11h12v2H24zM15 17h30v2H15zM15 21h30v2H15zM15 25h30v2H15zM15 29h20v2H15z",
+};
 
 const THEMES = [
   ["modern", "Modern", "Clean, with soft cards"],
@@ -147,16 +155,33 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
       )}
       <div className="site-columns">
         <section className="site-settings" aria-label="Website settings">
-          <h2>Pages</h2>
+          <div className="row heading">
+            <h2>Pages</h2>
+            {pages.length > 1 && (
+              <button
+                className="quiet"
+                onClick={() =>
+                  edit({
+                    type: "setPublic",
+                    paths: pages.map(({ item }) => item.path),
+                    public: shown < pages.length,
+                  })
+                }
+              >
+                {shown < pages.length ? "Select all" : "Select none"}
+              </button>
+            )}
+          </div>
           <p className="hint" role="status">
-            {shown} of {pages.length} {pages.length === 1 ? "page is" : "pages are"} on the website. All
-            others stay private. A page named “Home” opens the website.
+            {shown} of {pages.length} {pages.length === 1 ? "page is" : "pages are"} on the website. The rest
+            stay private.
           </p>
           <PageChoice items={children} onEdit={edit} />
-          <h2>Layout</h2>
-          <fieldset className="choices themes">
-            <legend>Arrange pages as</legend>
-            {LAYOUTS.map(([layout, name, about]) => (
+          <fieldset className="tiles layouts">
+            <legend>
+              <h2>Layout</h2>
+            </legend>
+            {LAYOUTS.map(([layout, name]) => (
               <label key={layout}>
                 <input
                   type="radio"
@@ -164,12 +189,13 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
                   checked={site.layout === layout}
                   onChange={() => setSite({ layout })}
                 />
-                <span>
-                  <strong>{name}</strong>
-                  <span className="hint">{about}</span>
-                </span>
+                <svg viewBox="0 0 60 36" aria-hidden>
+                  <path d={SKETCHES[layout]} />
+                </svg>
+                {name}
               </label>
             ))}
+            <p className="hint">{LAYOUTS.find(([layout]) => layout === site.layout)?.[2]}</p>
           </fieldset>
           <label className="check">
             <input
@@ -179,10 +205,11 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
             />
             Number chapters and sections
           </label>
-          <h2>Style</h2>
-          <fieldset className="choices themes">
-            <legend>Theme</legend>
-            {THEMES.map(([theme, name, about]) => (
+          <fieldset className="tiles looks-like">
+            <legend>
+              <h2>Theme</h2>
+            </legend>
+            {THEMES.map(([theme, name]) => (
               <label key={theme}>
                 <input
                   type="radio"
@@ -190,15 +217,17 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
                   checked={site.theme === theme}
                   onChange={() => setSite({ theme })}
                 />
-                <span>
-                  <strong>{name}</strong>
-                  <span className="hint">{about}</span>
+                <span className={`letters ${theme}`} aria-hidden>
+                  Aa
                 </span>
+                {name}
               </label>
             ))}
+            <p className="hint">{THEMES.find(([theme]) => theme === site.theme)?.[2]}</p>
           </fieldset>
           <ColorField legend="Color" value={site.color} onChange={(color) => setSite({ color: color! })} />
           <p className="hint">Chapters can have their own color: press ⋯ beside a chapter.</p>
+          <h2>About</h2>
           <label className="field">
             {site.layout === "paper" ? "Abstract" : "Short description"}
             <textarea
@@ -243,40 +272,73 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
   );
 }
 
+interface PageChoiceProps {
+  items: Item[];
+  onEdit: (edit: Edit) => void;
+  nested?: boolean;
+}
+
 /** The page list with a checkbox for everything that can be on the website. */
-function PageChoice({ items, onEdit }: { items: Item[]; onEdit: (edit: Edit) => void }) {
+function PageChoice({ items, onEdit, nested = false }: PageChoiceProps) {
   return (
     <ul className="page-choice">
-      {items.map((item) => {
-        const pages = flatten([item])
-          .map(({ item }) => item)
-          .filter(({ kind, id }) => kind === "page" && id);
-        const on = pages.filter((page) => page.public).length;
-        if (pages.length === 0) return null;
-        return (
-          <li key={item.path}>
-            <label className={item.kind}>
-              <input
-                type="checkbox"
-                checked={on === pages.length}
-                ref={(box) => {
-                  if (box) box.indeterminate = on > 0 && on < pages.length;
-                }}
-                onChange={({ target }) =>
-                  onEdit({
-                    type: "setPublic",
-                    paths: pages.map(({ path }) => path),
-                    public: target.checked,
-                  })
-                }
-              />
-              {item.title || "Untitled"}
-            </label>
-            {item.children.length > 0 && <PageChoice items={item.children} onEdit={onEdit} />}
-          </li>
-        );
-      })}
+      {items.map((item) => (
+        <Choice key={item.path} item={item} onEdit={onEdit} nested={nested} />
+      ))}
     </ul>
+  );
+}
+
+function Choice({ item, onEdit, nested }: { item: Item; onEdit: (edit: Edit) => void; nested: boolean }) {
+  const pages = flatten([item])
+    .map(({ item }) => item)
+    .filter(({ kind, id }) => kind === "page" && id);
+  const on = pages.filter((page) => page.public).length;
+  // Chapters in chapters start folded, so that a long course is easy to look over. Partly
+  // chosen ones do not: they are the ones to look at.
+  const [open, setOpen] = useState(!nested || (on > 0 && on < pages.length));
+  if (pages.length === 0) return null;
+  const name = item.title || "Untitled";
+  const isChapter = item.kind === "module";
+  return (
+    <li>
+      <div className="row">
+        {isChapter && (
+          <button
+            className="quiet fold"
+            aria-label={`Pages in ${name}`}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            <ChevronRight aria-hidden />
+          </button>
+        )}
+        <label className={item.kind} title={name}>
+          <input
+            type="checkbox"
+            aria-label={name}
+            checked={on === pages.length}
+            ref={(box) => {
+              if (box) box.indeterminate = on > 0 && on < pages.length;
+            }}
+            onChange={({ target }) =>
+              onEdit({
+                type: "setPublic",
+                paths: pages.map(({ path }) => path),
+                public: target.checked,
+              })
+            }
+          />
+          <span className="name">{name}</span>
+          {isChapter && (
+            <span className="count" title={`${on} of ${pages.length} on the website`}>
+              {on}/{pages.length}
+            </span>
+          )}
+        </label>
+      </div>
+      {open && item.children.length > 0 && <PageChoice items={item.children} onEdit={onEdit} nested />}
+    </li>
   );
 }
 

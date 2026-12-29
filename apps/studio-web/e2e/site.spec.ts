@@ -100,6 +100,45 @@ test("a chapter's box puts all its pages on the website", async ({ page }) => {
   await expect(preview(page).getByRole("link", { name: "Mathematics" })).toHaveCount(0);
 });
 
+test("all pages can be chosen at once, and chapters fold", async ({ page }) => {
+  await seed(page, TUTORIAL);
+  await openSite(page);
+  const status = page.getByRole("status");
+  await expect(status).toContainText("3 of 4 pages");
+  await page.getByRole("button", { name: "Select all" }).click();
+  await expect(status).toContainText("4 of 4 pages");
+  await expect(page.getByRole("checkbox", { name: "Unfinished draft" })).toBeChecked();
+  await page.getByRole("button", { name: "Select none" }).click();
+  await expect(status).toContainText("0 of 4 pages");
+  await page.getByRole("button", { name: "Pages in Mathematics" }).click();
+  await expect(page.getByRole("checkbox", { name: "Vectors" })).toHaveCount(0);
+  // A folded chapter still chooses all its pages.
+  await page.getByRole("checkbox", { name: "Mathematics" }).check();
+  await expect(status).toContainText("2 of 4 pages");
+  // The preview is made from what is stored.
+  await expect(preview(page).getByRole("link", { name: "Mathematics" }).first()).toBeVisible();
+  await page.reload();
+  await openSite(page);
+  await expect(status).toContainText("2 of 4 pages");
+  const { violations } = await new AxeBuilder({ page }).include(".site-settings").analyze();
+  expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([]);
+});
+
+test("only the page that is pointed at lights up in a card", async ({ page }) => {
+  await seed(page, TUTORIAL);
+  await openSite(page);
+  const link = preview(page).locator(".cards ul a", { hasText: "Linear algebra" });
+  const looks = () =>
+    link.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.closest(".cards > li")!).borderColor]);
+  const [plain, border] = await looks();
+  await link.hover();
+  await expect.poll(async () => (await looks())[0]).not.toBe(plain);
+  expect((await looks())[1]).toBe(border);
+  await preview(page).getByText("Foundations").hover({ force: true });
+  await expect.poll(async () => (await looks())[1]).not.toBe(border);
+  await expect.poll(async () => (await looks())[0]).toBe(plain);
+});
+
 test("the preview can be as narrow as a phone", async ({ page }) => {
   await seed(page, TUTORIAL);
   await openSite(page);
@@ -116,7 +155,7 @@ test("two quick choices are both kept", async ({ page }) => {
   await page.evaluate(() => {
     for (const label of ["Vivid", "Regression"])
       [...document.querySelectorAll<HTMLElement>(".site-settings label")]
-        .find((e) => e.textContent!.startsWith(label))!
+        .find((e) => e.textContent!.includes(label))!
         .click();
     document.querySelector<HTMLElement>(".site-settings [title=red]")!.click();
   });

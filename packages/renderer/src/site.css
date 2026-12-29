@@ -61,7 +61,7 @@ main { grid-column: 2; grid-row: 1; min-width: 0; }
 .side > ul > li > ul { margin: 0; padding: 0; border: 0; }
 .side a { display: block; padding: 0.3rem 0.6rem; border-radius: calc(var(--radius) / 2); color: var(--muted); text-decoration: none; overflow-wrap: anywhere; }
 .side .module > a { color: var(--text); font-weight: 600; }
-.side a:hover { color: var(--accent); }
+.side a:hover { background: var(--panel); color: var(--accent); }
 .side a[aria-current] { background: var(--tint); color: var(--accent); font-weight: 600; }
 .outline { grid-column: 3; grid-row: 1; font-size: 0.875rem; }
 .outline p { margin: 0 0 0.5rem; font-weight: 600; }
@@ -87,15 +87,20 @@ main { grid-column: 2; grid-row: 1; min-width: 0; }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: 1rem; }
 .cards > li { position: relative; padding: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--canvas); }
-.cards > li:hover { border-color: var(--accent); }
+/* Only what a click would open lights up: a page in the card, or else the card. */
+.cards > li:hover:not(:has(ul a:hover)) { border-color: var(--accent); }
 .cards h2 { margin: 0; font-size: 1.1875rem; line-height: 1.3; }
-.cards h2 a { color: var(--accent); text-decoration: none; }
+.cards h2 a { color: var(--accent); text-decoration: none; text-underline-offset: 0.2em; }
+.cards > li:hover:not(:has(ul a:hover)) h2 a { text-decoration: underline; }
 /* The whole card is a link, except for the links inside it. */
 .cards h2 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .cards p { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9375rem; }
 .cards ul { margin-top: 0.75rem; font: 0.9375rem/1.4 var(--label); }
-.cards ul li { margin: 0.3rem 0; }
-.cards ul a { position: relative; z-index: 1; color: var(--text); text-decoration-color: var(--line); text-underline-offset: 0.2em; }
+.cards ul a {
+  position: relative; z-index: 1; display: block; margin-inline: -0.6rem; padding: 0.3rem 0.6rem;
+  border-radius: calc(var(--radius) / 2); color: var(--text); text-decoration: none; transition: background-color 0.12s, color 0.12s;
+}
+.cards ul a:is(:hover, :focus-visible) { background: var(--tint); color: var(--accent); }
 
 .turn { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 3.5rem; }
 .turn a { padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font-weight: 600; text-decoration: none; }
@@ -186,8 +191,8 @@ footer { padding: 1.5rem; border-top: 1px solid var(--line); color: var(--muted)
   .cards > li { padding: 1.25rem 0; border: 0; border-top: 1px solid var(--line); }
   .cards h2 { font-size: 1.375rem; }
   .cards h2 a { color: var(--text); }
-  .cards > li:hover h2 a { color: var(--accent); }
-  .cards ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+  .cards > li:hover:not(:has(ul a:hover)) h2 a { color: var(--accent); }
+  .cards ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
   .turn a { padding: 1rem 0; border: 0; border-top: 1px solid var(--line); }
   footer { border: 0; }
 }
@@ -228,7 +233,7 @@ footer { padding: 1.5rem; border-top: 1px solid var(--line); color: var(--muted)
   .hero p { font-size: 1.0625rem; }
   .cards { gap: 0; }
   .cards > li { margin: 0 -1px -1px 0; }
-  .cards > li:hover { border-color: var(--line); background: var(--panel); }
+  .cards > li:hover:not(:has(ul a:hover)) { border-color: var(--line); background: var(--panel); }
   .cards h2 { font-size: 1rem; }
   .turn { gap: 0; }
   .turn a + a { border-left: 0; }
@@ -248,7 +253,7 @@ footer { padding: 1.5rem; border-top: 1px solid var(--line); color: var(--muted)
   .hero h1 { font-size: clamp(2.75rem, 9vw, 5rem); }
   .cards > li.module { border: 0; background: var(--accent); }
   .cards > li.module :is(h2 a, p, ul a) { color: var(--on-accent); }
-  .cards > li.module ul a { text-decoration-color: currentColor; }
+  .cards > li.module ul a:is(:hover, :focus-visible) { background: var(--on-accent); color: var(--accent); }
   .cards h2 { font-size: 1.5rem; }
   .turn a { border: 0; background: var(--tint); }
 }
