@@ -56,7 +56,7 @@ test("lessons are saved beside existing work, which is never touched", async ({ 
   await newPage(page, "Vectors");
   await write(page, "Arrows.");
   await save(page);
-  await expect(dialog(page).getByLabel("Repository")).toContainText("ada/notes (private)");
+  await expect(dialog(page).getByRole("radio", { name: "ada/notes private" })).toBeChecked();
   await press(page, "Continue");
   await expect(dialog(page)).toContainText("src (code)");
   await expect(dialog(page).getByLabel("Pages")).toHaveValue("course/content");
@@ -108,7 +108,7 @@ test("a public repository comes with a warning, and signing in returns to the pa
   await dialog(page).getByRole("link", { name: "Connect to GitHub" }).click();
   await expect(page.getByLabel("Page title")).toHaveValue("Vectors");
   expect(page.url()).toBe(address);
-  await save(page);
+  // The dialog continues by itself.
   await press(page, "Continue");
   await expect(dialog(page)).toContainText("Anyone can read everything");
   await expect(dialog(page).getByLabel("Pages")).toHaveValue("content");

@@ -7,22 +7,37 @@ import {
   type Item,
   type Project,
 } from "@hypomnema/core";
+import {
+  ChevronRight,
+  Ellipsis,
+  FilePlus,
+  FolderDown,
+  FolderPlus,
+  FolderSync,
+  FileUp,
+  PanelLeft,
+  Plus,
+  Settings,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { errorText } from "./autosave";
 import { ItemDialog, NewItemDialog, WorkspaceDialog } from "./dialogs";
 import { brokerUrl } from "./github";
 import { GitHubDialog, takeReturnAddress } from "./GitHubDialog";
+import { Menu } from "./Menu";
 import { PageEditor, type OpenPage } from "./PageEditor";
 import {
   createWorkspace,
   deleteWorkspace,
   editWorkspace,
   getFile,
+  getLink,
   listWorkspaces,
   prepare,
   readFiles,
   saveFile,
 } from "./store";
+import { diff } from "./sync";
 import { findItem, parentOf } from "./tree";
 
 type Open =
@@ -42,11 +57,20 @@ export function App() {
   const [current, setCurrent] = useState<Open>();
   const [dialog, setDialog] = useState<DialogState & { opening: number }>();
   const [error, setError] = useState<string>();
+  /** The workspace's repository, and how many files differ from it. */
+  const [remote, setRemote] = useState<{ name: string; unsaved: number }>();
+  /** Folders of chapters whose pages are hidden. */
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  /** Only matters on small screens, where the page list covers the page. */
+  const [navOpen, setNavOpen] = useState(false);
   const flush = useRef<() => Promise<boolean>>(async () => true);
   const openings = useRef(0);
   /** The workspace on screen, for work that finishes after a switch. */
   const shown = useRef("");
   const currentPath = current?.kind === "page" ? current.page.path : current?.path;
+
+  const openDialog = (dialog: DialogState) =>
+    setDialog({ ...dialog, opening: ++openings.current });
 
   const attempt = async (action: () => Promise<void>) => {
     try {
@@ -62,9 +86,16 @@ export function App() {
 
   /** Reads the workspace's tree again. Returns nothing if it cannot be read. */
   const refresh = async (workspace: string) => {
-    const [workspaces, files] = await Promise.all([listWorkspaces(), readFiles(workspace)]);
+    const [workspaces, files, link] = await Promise.all([
+      listWorkspaces(),
+      readFiles(workspace),
+      getLink(workspace),
+    ]);
     setWorkspaces(workspaces);
     if (shown.current !== workspace) return undefined;
+    setRemote(
+      link && { name: `${link.owner}/${link.name}`, unsaved: diff(link.base, files).length },
+    );
     try {
       const project = loadProject(files);
       setProject(project);
@@ -84,6 +115,7 @@ export function App() {
   const showPage = async (workspace: string, path: string) => {
     const file = await getFile(workspace, path);
     close();
+    setNavOpen(false);
     history.replaceState(null, "", `#${[workspace, path].map(encodeURIComponent).join("/")}`);
     if (!file) return;
     try {
@@ -107,12 +139,13 @@ export function App() {
       await loadCore();
       await prepare();
       const returning = takeReturnAddress();
-      const [id = "", path] = (location.hash || returning || "").slice(1).split("/").map(decodeURIComponent);
+      const [id = "", path] = (location.hash || returning?.address || "").slice(1).split("/").map(decodeURIComponent);
       const all = await listWorkspaces();
       const known = all.find((workspace) => workspace.id === id);
       const { id: workspace } = known ?? all[0]!;
       await showWorkspace(workspace);
       if (known && path) await showPage(workspace, path);
+      if (returning) openDialog({ kind: returning.dialog });
     });
   }, []);
 
@@ -165,47 +198,96 @@ export function App() {
     });
 
   if (!workspaces) return <p className="loading">{error ?? "Loading…"}</p>;
-  const openDialog = (dialog: DialogState) =>
-    setDialog({ ...dialog, opening: ++openings.current });
   // Browsers report a closed dialog a little late, when the next one may already be open.
   const closeDialog = () => setDialog((now) => (now === dialog ? undefined : now));
   const title = workspaces.find(({ id }) => id === workspace)?.title ?? "";
   const leaveTo = (show: () => Promise<void>) =>
     void attempt(async () => void ((await mayLeave()) && (await show())));
 
+  const toggle = (path: string) =>
+    setCollapsed((paths) => {
+      const next = new Set(paths);
+      if (!next.delete(path)) next.add(path);
+      return next;
+    });
+
   const list = (items: Item[]) => (
     <ul>
-      {items.map((item) => (
-        <li key={item.path}>
-          <div className="row">
-            {item.kind === "page" ? (
+      {items.map((item) => {
+        const name = item.title || "Untitled";
+        const isOpen = !collapsed.has(item.path);
+        return (
+          <li key={item.path}>
+            <div className="row">
+              {item.kind === "page" ? (
+                <button
+                  className="quiet"
+                  aria-current={item.path === currentPath ? "page" : undefined}
+                  onClick={() => leaveTo(() => showPage(workspace, item.path))}
+                >
+                  {name}
+                </button>
+              ) : (
+                <button
+                  className="quiet chapter"
+                  aria-expanded={isOpen}
+                  onClick={() => toggle(item.path)}
+                >
+                  <ChevronRight aria-hidden />
+                  {name}
+                </button>
+              )}
               <button
-                aria-current={item.path === currentPath ? "page" : undefined}
-                onClick={() => leaveTo(() => showPage(workspace, item.path))}
+                className="quiet icon"
+                aria-label={`Settings for ${name}`}
+                title="Rename, move or delete"
+                onClick={() => openDialog({ kind: "item", item })}
               >
-                {item.title || "Untitled"}
+                <Ellipsis aria-hidden />
               </button>
-            ) : (
-              <span className="chapter">{item.title || "Untitled"}</span>
-            )}
-            <button
-              aria-label={`Settings for ${item.title || "Untitled"}`}
-              onClick={() => openDialog({ kind: "item", item })}
-            >
-              ⋯
-            </button>
-          </div>
-          {item.children.length > 0 && list(item.children)}
-        </li>
-      ))}
+            </div>
+            {isOpen && item.children.length > 0 && list(item.children)}
+          </li>
+        );
+      })}
     </ul>
   );
 
+  const openFromGitHub = () => leaveTo(async () => openDialog({ kind: "openFromGitHub" }));
+  const parent = project && currentPath ? parentOf(project, currentPath) : null;
+  const chapter = project && parent && findItem(project, (item) => item.path === parent)?.title;
+  const lead = (
+    <>
+      <button
+        className="quiet icon show-nav"
+        aria-label="Show pages"
+        aria-expanded={navOpen}
+        onClick={() => setNavOpen(true)}
+      >
+        <PanelLeft aria-hidden />
+      </button>
+      <span className="place">
+        {title}
+        {chapter && ` / ${chapter}`}
+      </span>
+    </>
+  );
+
   return (
-    <div className="studio">
+    <div
+      className="studio"
+      data-nav={navOpen ? "open" : undefined}
+      onKeyDown={(event) => {
+        // Not for dialogs, which are inside this element too.
+        if (event.key === "Escape" && !dialog) setNavOpen(false);
+      }}
+    >
       <nav aria-label="Pages">
-        <h1>HYPOMNEMA</h1>
-        <div className="row">
+        <h1>
+          <Mark />
+          Hypomnema
+        </h1>
+        <div className="row workspace">
           <select
             aria-label="Workspace"
             value={workspace}
@@ -220,41 +302,46 @@ export function App() {
               </option>
             ))}
           </select>
-          <button aria-label="Workspace settings" onClick={() => openDialog({ kind: "workspace" })}>
-            ⋯
-          </button>
-        </div>
-        <div className="actions">
-          <button onClick={() => openDialog({ kind: "newWorkspace" })}>New workspace</button>
-          {project && (
-            <>
-              <button onClick={() => openDialog({ kind: "newPage" })}>New page</button>
-              <button onClick={() => openDialog({ kind: "newChapter" })}>New chapter</button>
-              <label className="button">
-                Open file…
-                <input
-                  type="file"
-                  accept=".json"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void openFile(file);
-                  }}
-                />
-              </label>
-            </>
-          )}
-        </div>
-        {brokerUrl && (
-          <div className="actions">
-            {project && (
-              <button onClick={() => leaveTo(async () => openDialog({ kind: "saveToGitHub" }))}>
-                Save to GitHub
+          <Menu label="Workspace menu" icon={<Ellipsis aria-hidden />}>
+            <button className="quiet" onClick={() => openDialog({ kind: "newWorkspace" })}>
+              <Plus aria-hidden /> New workspace
+            </button>
+            {brokerUrl && (
+              <button className="quiet" onClick={openFromGitHub}>
+                <FolderDown aria-hidden /> Open from GitHub
               </button>
             )}
-            <button onClick={() => leaveTo(async () => openDialog({ kind: "openFromGitHub" }))}>
-              Open from GitHub
+            <button className="quiet" onClick={() => openDialog({ kind: "workspace" })}>
+              <Settings aria-hidden /> Workspace settings
             </button>
+          </Menu>
+        </div>
+        {project && (
+          <div className="row tools">
+            <button className="primary" onClick={() => openDialog({ kind: "newPage" })}>
+              <FilePlus aria-hidden /> New page
+            </button>
+            <button
+              className="icon"
+              aria-label="New chapter"
+              title="New chapter"
+              onClick={() => openDialog({ kind: "newChapter" })}
+            >
+              <FolderPlus aria-hidden />
+            </button>
+            <label className="button icon" title="Open a page file">
+              <FileUp aria-hidden />
+              <input
+                type="file"
+                aria-label="Open file…"
+                accept=".json"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void openFile(file);
+                }}
+              />
+            </label>
           </div>
         )}
         {project && list(project.children)}
@@ -270,18 +357,50 @@ export function App() {
             </ul>
           </details>
         )}
-        <p className="hint">Pages are stored in this browser only. Export the ones you want to keep safe.</p>
+        <div className="foot">
+          {brokerUrl && project && (
+            <button onClick={() => leaveTo(async () => openDialog({ kind: "saveToGitHub" }))}>
+              <FolderSync aria-hidden /> Save to GitHub
+            </button>
+          )}
+          <p className="hint">
+            {remote
+              ? `${remote.name}: ${remote.unsaved === 0 ? "up to date" : `${remote.unsaved} unsaved ${remote.unsaved === 1 ? "file" : "files"}`}`
+              : "Stored in this browser only."}
+          </p>
+        </div>
       </nav>
-      <div>
+      <div className="backdrop" onClick={() => setNavOpen(false)} />
+      <div className="work">
         {error && (
           <p role="alert" className="error">
             {error}
           </p>
         )}
-        {!current && <p className="loading">Create a page or open one to start writing.</p>}
+        {current?.kind !== "page" && <header className="bar">{lead}</header>}
+        {!current && (
+          <main className="empty">
+            <Mark />
+            <h2>{project?.children.length === 0 ? "Write your first page" : "Pick up where you left off"}</h2>
+            <p>Create a page or open one to start writing.</p>
+            <div className="actions">
+              {project && (
+                <button className="primary" onClick={() => openDialog({ kind: "newPage" })}>
+                  <FilePlus aria-hidden /> New page
+                </button>
+              )}
+              {brokerUrl && (
+                <button onClick={openFromGitHub}>
+                  <FolderDown aria-hidden /> Open from GitHub
+                </button>
+              )}
+            </div>
+          </main>
+        )}
         {current?.kind === "damaged" && (
-          <main className="loading">
-            <p>This page is damaged and cannot be edited: {current.reason}</p>
+          <main className="empty">
+            <h2>This page is damaged</h2>
+            <p>It cannot be edited: {current.reason}</p>
             <pre>{current.source}</pre>
           </main>
         )}
@@ -290,7 +409,12 @@ export function App() {
             key={current.opening}
             stored={current.page}
             onReady={(save) => (flush.current = save)}
-            onRenamed={() => void attempt(async () => void (await refresh(workspace)))}
+            lead={lead}
+            onSaved={(renamed) => {
+              if (renamed || remote) {
+                void refresh(workspace).catch((error) => setError(errorText(error)));
+              }
+            }}
           />
         )}
       </div>
@@ -319,7 +443,10 @@ export function App() {
           workspace={dialog.kind === "saveToGitHub" ? workspace : undefined}
           onChanged={() => showChanges(undefined, true)}
           onOpened={showWorkspace}
-          onClose={closeDialog}
+          onClose={() => {
+            closeDialog();
+            void refresh(workspace).catch((error) => setError(errorText(error)));
+          }}
         />
       )}
       {dialog?.kind === "newWorkspace" && (
@@ -347,3 +474,11 @@ export function App() {
     </div>
   );
 }
+
+/** An open notebook with a note in its margin: what a hypomnema is. */
+const Mark = () => (
+  <svg className="mark" viewBox="0 0 24 24" aria-hidden>
+    <rect x="2" y="2" width="20" height="20" rx="5" />
+    <path d="M8 6v12M12 8h6M12 12h6M12 16h3" />
+  </svg>
+);

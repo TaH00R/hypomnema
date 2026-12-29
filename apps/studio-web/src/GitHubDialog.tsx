@@ -65,7 +65,8 @@ interface Props {
 export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props) {
   const [step, setStep] = useState<Step>({ at: "loading" });
   const [note, setNote] = useState<string>();
-  const [chosen, setChosen] = useState(0);
+  const [chosen, setChosen] = useState<Repository>();
+  const [search, setSearch] = useState("");
   const [branch, setBranch] = useState("");
   const [folders, setFolders] = useState<Folders>();
   const [message, setMessage] = useState("Update lessons");
@@ -74,8 +75,10 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
 
   const pick = async () => {
     const repositories = await listRepositories();
-    setChosen(0);
-    setBranch(repositories[0]?.default_branch ?? "");
+    // Never a guess among several: saving to the wrong one would be hard to notice.
+    const only = repositories.length === 1 ? repositories[0] : undefined;
+    setChosen(only);
+    setBranch(only?.default_branch ?? "");
     setStep({ at: "pick", repositories });
   };
 
@@ -126,7 +129,7 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
         await start();
         return false;
       case "pick": {
-        const { owner, name } = step.repositories[chosen]!;
+        const { owner, name } = chosen!;
         const place = { owner, name, branch: branch.trim() };
         const { head, private: isPrivate } = await readHead(place);
         if (!workspace) {
@@ -195,6 +198,13 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
     }
   };
 
+  const words = search.toLowerCase().split(/\s+/);
+  const found =
+    step.at === "pick"
+      ? step.repositories.filter(({ owner, name }) =>
+          words.every((word) => `${owner}/${name}`.toLowerCase().includes(word)),
+        )
+      : [];
   const nothingToPick = step.at === "pick" && step.repositories.length === 0;
   const action = step.at === "review" ? "Save to GitHub" : ACTIONS[step.at];
   return (
@@ -202,6 +212,7 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
       title={TITLES[step.at]}
       {...(action && !nothingToPick && { action })}
       cancel={step.at === "done" ? "Close" : "Cancel"}
+      ready={step.at !== "pick" || (chosen !== undefined && found.includes(chosen))}
       onSubmit={next}
       onClose={onClose}
     >
@@ -210,9 +221,9 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
         <>
           <p>GitHub will ask which repositories HYPOMNEMA may use. You can change that later.</p>
           <a
-            className="button"
+            className="button primary"
             href={`${brokerUrl}/login`}
-            onClick={() => sessionStorage.setItem(RETURN_TO, location.hash)}
+            onClick={() => rememberPlace(workspace ? "saveToGitHub" : "openFromGitHub")}
           >
             Connect to GitHub
           </a>
@@ -228,23 +239,43 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
       )}
       {step.at === "pick" && !nothingToPick && (
         <>
-          <label>
-            Repository
-            <select
-              value={chosen}
-              onChange={(event) => {
-                const index = Number(event.target.value);
-                setChosen(index);
-                setBranch(step.repositories[index]!.default_branch);
-              }}
-            >
-              {step.repositories.map(({ owner, name, private: isPrivate }, index) => (
-                <option key={`${owner}/${name}`} value={index}>
-                  {owner}/{name} ({isPrivate ? "private" : "public"})
-                </option>
-              ))}
-            </select>
-          </label>
+          {step.repositories.length > 8 && (
+            <label>
+              Search
+              <input
+                type="search"
+                autoFocus
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                // Enter would press the main button.
+                onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
+              />
+            </label>
+          )}
+          <fieldset className="choices">
+            <legend>Repository</legend>
+            {found.map((repository) => {
+              const { owner, name, private: isPrivate } = repository;
+              return (
+                <label key={`${owner}/${name}`}>
+                  <input
+                    type="radio"
+                    name="repository"
+                    checked={repository === chosen}
+                    onChange={() => {
+                      setChosen(repository);
+                      setBranch(repository.default_branch);
+                    }}
+                  />
+                  <span>
+                    {owner}/<strong>{name}</strong>
+                  </span>
+                  <span className="tag">{isPrivate ? "private" : "public"}</span>
+                </label>
+              );
+            })}
+            {found.length === 0 && <p className="hint">No repository matches “{search}”.</p>}
+          </fieldset>
           <label>
             Branch
             <input required value={branch} onChange={(event) => setBranch(event.target.value)} />
@@ -334,7 +365,7 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
       )}
       {step.at === "done" && <p role="status">{step.text}</p>}
       {(step.at === "pick" || step.at === "done") && (
-        <button type="button" onClick={() => void signOut().then(start, start)}>
+        <button type="button" className="quiet" onClick={() => void signOut().then(start, start)}>
           Sign out of GitHub
         </button>
       )}
@@ -342,17 +373,21 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
   );
 }
 
-/** Where to go back to after signing in, because GitHub returns to the start page. */
+/** What to return to after signing in, because GitHub sends people to the start page. */
 const RETURN_TO = "hypomnema-return-to";
+type GitHubDialogKind = "saveToGitHub" | "openFromGitHub";
 
-export function takeReturnAddress(): string | null {
-  const address = sessionStorage.getItem(RETURN_TO);
+const rememberPlace = (dialog: GitHubDialogKind) =>
+  sessionStorage.setItem(RETURN_TO, JSON.stringify({ address: location.hash, dialog }));
+
+export function takeReturnAddress(): { address: string; dialog: GitHubDialogKind } | null {
+  const saved = sessionStorage.getItem(RETURN_TO);
   sessionStorage.removeItem(RETURN_TO);
-  return address;
+  return saved && JSON.parse(saved);
 }
 
 const PublicWarning = () => (
-  <p className="error">
+  <p className="warning">
     This repository is public. Anyone can read everything you save there, including pages marked
     private.
   </p>

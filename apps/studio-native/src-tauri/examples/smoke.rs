@@ -12,7 +12,7 @@ use tauri::Manager;
 
 /// Each script returns "" until it is done, then a result.
 const WRITE: &str = r#"(() => {
-    const button = (name) => [...document.querySelectorAll("button")].find((b) => b.textContent === name);
+    const button = (name) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === name);
     const editor = document.querySelector(".tiptap");
     const name = document.querySelector("dialog input");
     if (!editor && name && !window.named) {
@@ -30,12 +30,12 @@ const WRITE: &str = r#"(() => {
         ]);
         return "";
     }
-    const status = document.querySelector("[role=status]").textContent;
+    const status = document.querySelector("[role=status]").textContent.trim();
     return status === "Saving…" ? "" : status;
 })()"#;
 
 const READ: &str = r#"(() => {
-    const page = [...document.querySelectorAll("nav li button")].find((b) => b.textContent === TITLE);
+    const page = [...document.querySelectorAll("nav li button")].find((b) => b.textContent.trim() === TITLE);
     const editor = document.querySelector(".tiptap");
     if (!editor) { page?.click(); return ""; }
     if (!editor.querySelector(".katex")) return "";

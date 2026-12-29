@@ -19,6 +19,8 @@ export class FakeBroker {
   /** Commits the next one, but loses the reply. */
   loseReply = false;
   blobsRead = 0;
+  /** Names of more repositories, which only appear in the list. */
+  others: string[] = [];
 
   constructor(files: Files) {
     this.commits = [{ message: "start", files }];
@@ -61,7 +63,7 @@ export class FakeBroker {
     const base = "/api/repositories/ada/notes";
     switch (url.pathname) {
       case "/api/repositories":
-        return [200, [{ owner: "ada", name: "notes", private: this.isPrivate, default_branch: "main" }]];
+        return [200, [...this.others, "notes"].map((name) => ({ owner: "ada", name, private: this.isPrivate, default_branch: "main" }))];
       case `${base}/head`:
         if (url.searchParams.get("branch") !== "main") return [404, { code: "notFound", message: "no such branch" }];
         return [200, { head: this.head, private: this.isPrivate }];

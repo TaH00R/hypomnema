@@ -6,6 +6,11 @@ const dialog = (page: Page) => page.getByRole("dialog");
 const settings = (page: Page, name: string) =>
   page.getByRole("button", { name: `Settings for ${name}`, exact: true });
 
+async function workspaceMenu(page: Page, name: string) {
+  await page.getByRole("button", { name: "Workspace menu" }).click();
+  await page.getByRole("button", { name }).click();
+}
+
 /** Titles in reading order, indented by depth. */
 const outline = (page: Page) =>
   page.locator("nav > ul").evaluateAll((lists) => {
@@ -43,7 +48,7 @@ test("chapters and pages can be arranged with the keyboard alone", async ({ page
   await expect.poll(() => outline(page)).toEqual(["Algebra"]);
 
   for (const name of ["Vectors", "Matrices"]) {
-    await page.getByRole("button", { name: "New page" }).focus();
+    await page.getByRole("navigation").getByRole("button", { name: "New page" }).focus();
     await press("Enter");
     await expect(dialog(page).getByLabel("Name")).toBeFocused();
     await page.keyboard.type(name);
@@ -122,7 +127,7 @@ test("a dialog opened right after another one closed stays open", async ({ page 
 test("workspaces are separate", async ({ page }) => {
   await page.goto("/");
   await newPage(page, "Private diary");
-  await page.getByRole("button", { name: "New workspace" }).click();
+  await workspaceMenu(page, "New workspace");
   await dialog(page).getByLabel("Name").fill("Course");
   await page.keyboard.press("Enter");
   const workspace = page.getByLabel("Workspace", { exact: true });
@@ -133,11 +138,11 @@ test("workspaces are separate", async ({ page }) => {
   await expect(workspace.locator("option:checked")).toHaveText("Course");
   await expect(page.getByLabel("Page title")).toHaveValue("Lesson");
 
-  await page.getByRole("button", { name: "Workspace settings" }).click();
+  await workspaceMenu(page, "Workspace settings");
   await dialog(page).getByLabel("Name").fill("Physics");
   await page.keyboard.press("Enter");
   await expect(workspace.locator("option:checked")).toHaveText("Physics");
-  await page.getByRole("button", { name: "Workspace settings" }).click();
+  await workspaceMenu(page, "Workspace settings");
   await dialog(page).getByRole("button", { name: "Delete…" }).click();
   await dialog(page).getByRole("button", { name: "Delete for good" }).click();
   await expect(workspace.getByRole("option")).toHaveText(["My workspace"]);
@@ -211,7 +216,7 @@ test("pages from before workspaces are moved into one, unchanged", async ({ page
   await page.getByRole("button", { name: "p_u1", exact: true }).click();
   expect(await exported(page)).toBe(untitled("p_u1"));
   await page.getByText("Problems in this workspace").click();
-  await tree(page).filter({ hasText: /^p_[0-9a-f]{16}⋯$/ }).getByRole("button").first().click();
+  await tree(page).filter({ hasText: /^p_[0-9a-f]{16}$/ }).getByRole("button").first().click();
   await expect(page.getByRole("main")).toContainText("{ damaged");
 });
 

@@ -10,7 +10,7 @@ export const saved = (page: Page) =>
   expect(page.getByRole("status")).toHaveText("Saved on this device");
 
 export async function newPage(page: Page, title: string) {
-  await page.getByRole("button", { name: "New page" }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "New page" }).click();
   await page.getByRole("dialog").getByLabel("Name").fill(title);
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Page title")).toHaveValue(title);
@@ -22,6 +22,7 @@ export async function open(page: Page, source: string) {
 }
 
 export async function downloaded(page: Page, button: string) {
+  await page.getByRole("button", { name: "Page menu" }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: button, exact: true }).click();
   return readFile(await (await download).path(), "utf8");

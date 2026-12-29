@@ -2,11 +2,29 @@ import { joinPage, parsePage, splitPage, validatePage, type Page } from "@hypomn
 import { PageView } from "@hypomnema/renderer";
 import type { Node } from "@tiptap/pm/model";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Bold,
+  Check,
+  Code,
+  CodeXml,
+  Ellipsis,
+  Eye,
+  FileDown,
+  Italic,
+  LoaderCircle,
+  Lock,
+  Redo2,
+  Sigma,
+  Strikethrough,
+  TriangleAlert,
+  Undo2,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Autosave, errorText, type SaveStatus } from "./autosave";
 import { blockToNode, docToEdits } from "./blocks";
 import { extensions } from "./extensions";
 import { newId } from "./ids";
+import { Menu } from "./Menu";
 import { saveFile, type StoredFile } from "./store";
 import { buildWebPage } from "./webPage";
 
@@ -17,19 +35,24 @@ export interface OpenPage extends StoredFile {
 
 interface Props {
   stored: OpenPage;
-  /** Called after a save that changed the title. */
-  onRenamed: () => void;
+  /** Shown at the start of the top bar. */
+  lead: ReactNode;
+  /** Called after every save; `renamed` if the title changed. */
+  onSaved: (renamed: boolean) => void;
   /** Receives a function that saves pending work; call it before leaving the page. */
   onReady: (flush: () => Promise<boolean>) => void;
 }
 
-export function PageEditor({ stored, onRenamed, onReady }: Props) {
+export function PageEditor({ stored, lead, onSaved, onReady }: Props) {
   const parts = useMemo(() => splitPage(stored.source), []);
   const [title, setTitle] = useState(stored.title);
   const [source, setSource] = useState(stored.source);
   const [status, setStatus] = useState<SaveStatus>({ state: "saved" });
   const [preview, setPreview] = useState<Page>();
   const [exportError, setExportError] = useState<string>();
+  // Autosave outlives a render, but must call the latest version.
+  const saved = useRef(onSaved);
+  saved.current = onSaved;
   const issues = useMemo(() => validatePage(source), [source]);
   const readOnly = issues.some((issue) => issue.kind.code === "unsupportedPageVersion");
 
@@ -53,10 +76,9 @@ export function PageEditor({ stored, onRenamed, onReady }: Props) {
         const source = build();
         latest.current.revision = await saveFile(stored.workspace, stored.path, source, revision);
         setSource(source);
-        if (title !== latest.current.savedTitle) {
-          latest.current.savedTitle = title;
-          onRenamed();
-        }
+        const renamed = title !== latest.current.savedTitle;
+        latest.current.savedTitle = title;
+        saved.current(renamed);
       }, setStatus),
   );
 
@@ -89,9 +111,17 @@ export function PageEditor({ stored, onRenamed, onReady }: Props) {
       void autosave.flush();
       event.preventDefault();
     };
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "s") return;
+      // The browser would offer to save the studio itself.
+      event.preventDefault();
+      void autosave.flush();
+    };
+    document.addEventListener("keydown", onKey);
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("beforeunload", onLeave);
     return () => {
+      document.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("beforeunload", onLeave);
     };
@@ -111,21 +141,45 @@ export function PageEditor({ stored, onRenamed, onReady }: Props) {
   return (
     <main>
       <div className="bar">
-        <Toolbar editor={editor} disabled={readOnly || preview !== undefined} />
+        {lead}
+        <span role="status" className={status.state === "failed" ? "error" : "hint"}>
+          {status.state === "saved" &&
+            (readOnly ? (
+              <>
+                <Lock aria-hidden /> Read only
+              </>
+            ) : (
+              <>
+                <Check aria-hidden /> Saved on this device
+              </>
+            ))}
+          {status.state === "saving" && (
+            <>
+              <LoaderCircle aria-hidden /> Saving…
+            </>
+          )}
+          {status.state === "failed" && (
+            <>
+              <TriangleAlert aria-hidden /> Not saved: {status.reason}
+            </>
+          )}
+        </span>
         <button
           aria-pressed={preview !== undefined}
           onClick={() => setPreview(preview ? undefined : parsePage(build()))}
         >
-          Preview
+          <Eye aria-hidden /> Preview
         </button>
-        <button onClick={exportSource}>Export</button>
-        <button onClick={() => void exportWebPage()}>Save as web page</button>
-        <span role="status" className={status.state === "failed" ? "error" : "hint"}>
-          {status.state === "saved" && (readOnly ? "Read only" : "Saved on this device")}
-          {status.state === "saving" && "Saving…"}
-          {status.state === "failed" && `Not saved: ${status.reason}`}
-        </span>
+        <Menu label="Page menu" icon={<Ellipsis aria-hidden />}>
+          <button className="quiet" onClick={() => void exportWebPage()}>
+            <CodeXml aria-hidden /> Save as web page
+          </button>
+          <button className="quiet" onClick={exportSource}>
+            <FileDown aria-hidden /> Export
+          </button>
+        </Menu>
       </div>
+      {!preview && <Toolbar editor={editor} disabled={readOnly} />}
       {issues.length > 0 && (
         <details className="issues">
           <summary>
@@ -177,10 +231,10 @@ function download(name: string, type: string, text: string) {
 }
 
 const STYLES = [
-  ["bold", "Bold"],
-  ["italic", "Italic"],
-  ["strike", "Strikethrough"],
-  ["code", "Code"],
+  ["bold", "Bold", Bold, "Ctrl+B"],
+  ["italic", "Italic", Italic, "Ctrl+I"],
+  ["strike", "Strikethrough", Strikethrough, "Ctrl+Shift+S"],
+  ["code", "Code", Code, "Ctrl+E"],
 ] as const;
 
 function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
@@ -189,6 +243,8 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
     selector: ({ editor }) => ({
       marks: STYLES.map(([mark]) => editor.isActive(mark)),
       level: editor.isActive("heading") ? (editor.getAttributes("heading")["level"] as number) : 0,
+      canUndo: editor.can().undo(),
+      canRedo: editor.can().redo(),
     }),
   });
 
@@ -206,8 +262,28 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
   };
 
   return (
-    <div role="group" aria-label="Formatting">
+    <div role="group" aria-label="Formatting" className="toolbar">
+      <button
+        className="quiet icon"
+        aria-label="Undo"
+        title="Undo (Ctrl+Z)"
+        disabled={disabled || !active.canUndo}
+        onClick={() => editor.chain().focus().undo().run()}
+      >
+        <Undo2 aria-hidden />
+      </button>
+      <button
+        className="quiet icon"
+        aria-label="Redo"
+        title="Redo (Ctrl+Shift+Z)"
+        disabled={disabled || !active.canRedo}
+        onClick={() => editor.chain().focus().redo().run()}
+      >
+        <Redo2 aria-hidden />
+      </button>
+      <hr />
       <select
+        className="quiet"
         aria-label="Block type"
         disabled={disabled}
         value={active.level}
@@ -220,18 +296,23 @@ function Toolbar({ editor, disabled }: { editor: Editor; disabled: boolean }) {
           </option>
         ))}
       </select>
-      {STYLES.map(([mark, name], index) => (
+      <hr />
+      {STYLES.map(([mark, name, Icon, keys], index) => (
         <button
           key={mark}
+          className="quiet icon"
+          aria-label={name}
+          title={`${name} (${keys})`}
           disabled={disabled}
           aria-pressed={active.marks[index]}
           onClick={() => editor.chain().focus().toggleMark(mark).run()}
         >
-          {name}
+          <Icon aria-hidden />
         </button>
       ))}
-      <button disabled={disabled} onClick={insertEquation}>
-        Insert equation
+      <hr />
+      <button className="quiet" aria-label="Insert equation" disabled={disabled} onClick={insertEquation}>
+        <Sigma aria-hidden /> Equation
       </button>
     </div>
   );

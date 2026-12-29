@@ -9,6 +9,8 @@ interface DialogProps {
   /** Label of the main button; without one there is only the cancel button. */
   action?: string;
   cancel?: string;
+  /** `false` while the main button cannot be used yet. */
+  ready?: boolean;
   /** Resolve to `false` to stay open. */
   onSubmit: () => Promise<boolean | void>;
   onClose: () => void;
@@ -18,7 +20,7 @@ interface DialogProps {
 }
 
 /** A form in a modal window. Stays open and says why if its action fails. */
-export function Dialog({ title, action, cancel = "Cancel", onSubmit, onClose, remove, children }: DialogProps) {
+export function Dialog({ title, action, cancel = "Cancel", ready = true, onSubmit, onClose, remove, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const [error, setError] = useState<string>();
@@ -58,7 +60,7 @@ export function Dialog({ title, action, cancel = "Cancel", onSubmit, onClose, re
         )}
         <div className="actions">
           {action && (
-            <button type="submit" disabled={busy}>
+            <button type="submit" className="primary" disabled={busy || !ready}>
               {busy ? "Working…" : action}
             </button>
           )}
@@ -66,13 +68,13 @@ export function Dialog({ title, action, cancel = "Cancel", onSubmit, onClose, re
             {cancel}
           </button>
           {remove && !asking && (
-            <button type="button" className="danger" onClick={() => setAsking(true)}>
+            <button type="button" className="quiet danger" onClick={() => setAsking(true)}>
               Delete…
             </button>
           )}
         </div>
         {remove && asking && (
-          <div role="group" aria-label="Confirm deletion">
+          <div role="group" aria-label="Confirm deletion" className="confirm">
             <p>{remove.warning} This cannot be undone.</p>
             <button
               type="button"
