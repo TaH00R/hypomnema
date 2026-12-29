@@ -49,6 +49,28 @@ test("on a phone the page list opens over the page and closes by itself", async 
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test("an empty chapter offers its first page, and every chapter a plus", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New chapter" }).click();
+  await page.getByRole("dialog").getByLabel("Name").fill("Chap1");
+  await page.keyboard.press("Enter");
+  const nav = page.getByRole("navigation", { name: "Pages" });
+  const add = async (button: string, title: string) => {
+    await nav.getByRole("button", { name: button }).click();
+    await expect(page.getByRole("dialog").getByLabel("Chapter").locator("option:checked")).toHaveText("Chap1");
+    await page.getByRole("dialog").getByLabel("Name").fill(title);
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Page title")).toHaveValue(title);
+    await expect(nav.locator("li li").getByRole("button", { name: title, exact: true })).toBeVisible();
+  };
+  await add("Add its first page", "Introduction");
+  await expect(nav.getByRole("button", { name: "Add its first page" })).toHaveCount(0);
+  // Adding to a folded chapter unfolds it.
+  await nav.getByRole("button", { name: "Chap1", exact: true }).click();
+  await add("Add a page to Chap1", "Vectors");
+  if (process.env["SHOT"]) await page.screenshot({ path: process.env["SHOT"] });
+});
+
 test("chapters fold, and undo, redo and Ctrl+S work", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "New chapter" }).click();

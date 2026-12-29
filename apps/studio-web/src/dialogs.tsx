@@ -103,6 +103,7 @@ function NameField({ value, onChange }: { value: string; onChange: (name: string
 }
 
 interface ChapterFieldProps {
+  label?: string;
   project: Project;
   value: string | null;
   onChange: (folder: string | null) => void;
@@ -110,13 +111,13 @@ interface ChapterFieldProps {
   except?: string;
 }
 
-function ChapterField({ project, value, onChange, except }: ChapterFieldProps) {
+function ChapterField({ label = "Chapter", project, value, onChange, except }: ChapterFieldProps) {
   const allowed = ({ item }: { item: Item }) =>
     // Without an ID its `_module.json` is missing or damaged, so it cannot keep an order.
     item.kind === "module" && item.id !== null && !`${item.path}/`.startsWith(`${except}/`);
   return (
     <label>
-      Chapter
+      {label}
       <select value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
         <option value="">None (top level)</option>
         {flatten(project.children)
@@ -159,8 +160,9 @@ export function NewItemDialog({ kind, project, parent: suggested, onEdit, onClos
       onSubmit={submit}
       onClose={onClose}
     >
+      {kind === "module" && <p className="hint">A chapter holds pages and other chapters. You write in its pages.</p>}
       <NameField value={title} onChange={setTitle} />
-      <ChapterField project={project} value={parent} onChange={setParent} />
+      <ChapterField label={kind === "module" ? "Inside" : "Chapter"} project={project} value={parent} onChange={setParent} />
     </Dialog>
   );
 }

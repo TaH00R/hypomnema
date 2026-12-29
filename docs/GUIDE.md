@@ -15,7 +15,8 @@ there while you type. The course in these pictures is an example, and GitHub is 
 
 ![Writing a page with formulas, a definition and a list](guide/demo-writing.gif)
 
-1. Press **New page** and give it a name. The button beside it makes a chapter. Chapters can hold other chapters.
+1. Press **New page** and give it a name. The button beside it makes a chapter: a folder for pages and other
+   chapters. The **+** beside a chapter adds a page to it.
 2. Type. In an empty line, type `/` to insert something: a heading, list, checklist, table, code, equation, quote,
    divider, or a box such as a definition, theorem, proof, example, note, tip or warning.
 3. For a formula inside a sentence, type it between dollar signs: `$x^2$`.

@@ -108,9 +108,11 @@ nav [aria-current] { color: var(--accent); font-weight: 600; }
 .chapter[aria-expanded="true"] svg { rotate: 90deg; }
 nav li .icon { color: var(--muted); }
 @media (hover: hover) {
-  nav li .icon { opacity: 0; }
+  nav li .icon:not(.add) { opacity: 0; }
   nav li > .row:hover .icon, nav li .icon:focus-visible { opacity: 1; }
 }
+nav .first { margin-left: 1.25rem; color: var(--muted); font-size: 0.8125rem; }
+nav li .first:hover:enabled { color: var(--accent); }
 .foot { margin-top: auto; padding-top: 0.75rem; }
 .foot button { width: 100%; margin-bottom: 0.4rem; }
 .foot p { margin: 0.5rem 0.25rem 0; overflow-wrap: anywhere; }

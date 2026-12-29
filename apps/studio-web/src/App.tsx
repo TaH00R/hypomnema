@@ -59,7 +59,9 @@ type Open =
   | { kind: "damaged"; path: string; source: string; reason: string };
 
 type DialogState =
-  | { kind: "newPage" | "newChapter" | "newWorkspace" | "workspace" | "deleted" | "saveToGitHub" | "openFromGitHub" }
+  /** `parent` is the chapter to suggest, instead of the open page's. */
+  | { kind: "newPage"; parent?: string }
+  | { kind: "newChapter" | "newWorkspace" | "workspace" | "deleted" | "saveToGitHub" | "openFromGitHub" }
   | { kind: "history"; page: OpenPage }
   | { kind: "item"; item: Item };
 
@@ -262,11 +264,19 @@ export function App() {
       return next;
     });
 
+  const addPageTo = ({ path }: Item) => {
+    // The new page should be seen in the list.
+    if (collapsed.has(path)) toggle(path);
+    openDialog({ kind: "newPage", parent: path });
+  };
+
   const list = (items: Item[]) => (
     <ul>
       {items.map((item) => {
         const name = item.title || "Untitled";
         const isOpen = !collapsed.has(item.path);
+        // Without an ID its `_module.json` is damaged, and it takes no pages.
+        const takesPages = item.kind === "module" && item.id !== null;
         return (
           <li key={item.path}>
             <div className="row">
@@ -289,6 +299,16 @@ export function App() {
                   {name}
                 </button>
               )}
+              {takesPages && (
+                <button
+                  className="quiet icon add"
+                  aria-label={`Add a page to ${name}`}
+                  title="Add a page here"
+                  onClick={() => addPageTo(item)}
+                >
+                  <Plus aria-hidden />
+                </button>
+              )}
               <button
                 className="quiet icon"
                 aria-label={`Settings for ${name}`}
@@ -299,6 +319,11 @@ export function App() {
               </button>
             </div>
             {isOpen && item.children.length > 0 && list(item.children)}
+            {isOpen && item.children.length === 0 && takesPages && (
+              <button className="quiet first" onClick={() => addPageTo(item)}>
+                <Plus aria-hidden /> Add its first page
+              </button>
+            )}
           </li>
         );
       })}
@@ -529,7 +554,9 @@ export function App() {
           key={dialog.opening}
           kind={dialog.kind === "newPage" ? "page" : "module"}
           project={project}
-          parent={currentPath ? parentOf(project, currentPath) : null}
+          parent={
+            (dialog.kind === "newPage" && dialog.parent) || (currentPath ? parentOf(project, currentPath) : null)
+          }
           onEdit={edit}
           onClose={closeDialog}
         />
