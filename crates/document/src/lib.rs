@@ -4,12 +4,14 @@
 mod edit;
 mod layout;
 mod project;
+mod site;
 
 use std::collections::BTreeMap;
 
 pub use edit::{Change, Edit, EditError, apply, new_project};
 pub use layout::{Folder, FolderKind, Repository, Suggestion, suggest_layout};
 pub use project::{Item, ItemKind, Project, ProjectError, ProjectIssue, load};
+pub use site::{SiteEntry, SitePlan, plan_site};
 
 /// Text files by path. Paths use `/` and are relative to the project.
 pub type Files = BTreeMap<String, String>;

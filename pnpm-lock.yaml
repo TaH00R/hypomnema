@@ -193,6 +193,15 @@ importers:
 
   apps/studio-web:
     dependencies:
+      '@fontsource-variable/instrument-sans':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource-variable/jetbrains-mono':
+        specifier: 6.0.1
+        version: 6.0.1
+      '@fontsource-variable/source-serif-4':
+        specifier: 6.0.1
+        version: 6.0.1
       '@hypomnema/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -211,6 +220,9 @@ importers:
       '@tiptap/starter-kit':
         specifier: 3.35.3
         version: 3.35.3
+      fflate:
+        specifier: 0.8.4
+        version: 0.8.4
       idb:
         specifier: 8.0.4
         version: 8.0.4
@@ -336,6 +348,15 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+
+  '@fontsource-variable/instrument-sans@6.0.0':
+    resolution: {integrity: sha512-UJWJYFz3JCywONO20dGkJZKIUUgQqQ0RmjMrI57pbz+YbujPUWU1bwyvLo+/mNy/e0Hi6H7qJwVdtkD0zrQn2A==}
+
+  '@fontsource-variable/jetbrains-mono@6.0.1':
+    resolution: {integrity: sha512-pEUszzkFWBr/FrxImOcZTdfCiTFD1iZZzgQUfz78UpTJdCBpvJvixxseHjzBzlwPRW31JtKlJ8xT7jCurnUqOg==}
+
+  '@fontsource-variable/source-serif-4@6.0.1':
+    resolution: {integrity: sha512-+LXvXcLgNWzHAucVg1A5Xf8v0Spq46JuVbHgyUxX6nisf1rdz2oFjdLKznTJWewmmV8D8qF6Hf+mAJVNA7b4eQ==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -1331,6 +1352,12 @@ snapshots:
 
   '@floating-ui/utils@0.2.13':
     optional: true
+
+  '@fontsource-variable/instrument-sans@6.0.0': {}
+
+  '@fontsource-variable/jetbrains-mono@6.0.1': {}
+
+  '@fontsource-variable/source-serif-4@6.0.1': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 

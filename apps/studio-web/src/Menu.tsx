@@ -5,10 +5,12 @@ interface Props {
   icon: ReactNode;
   /** Buttons. Choosing one closes the menu. */
   children: ReactNode;
+  /** Stays open while choosing. */
+  stay?: boolean;
 }
 
 /** A button that shows more buttons below it. */
-export function Menu({ label, icon, children }: Props) {
+export function Menu({ label, icon, children, stay = false }: Props) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -54,6 +56,7 @@ export function Menu({ label, icon, children }: Props) {
           id={id}
           className="menu-items"
           onClick={() => {
+            if (stay) return;
             // The chosen button disappears, and dialogs give focus back to what had it before.
             button.current?.focus();
             setOpen(false);

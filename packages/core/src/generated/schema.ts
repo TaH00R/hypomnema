@@ -46,7 +46,15 @@ export type Module = { schemaVersion: number, id: string, title: string,
 /**
  * Same meaning as [`ProjectConfig::children`].
  */
-children: Array<string>, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+children: Array<string>, 
+/**
+ * Introduces the chapter on the website.
+ */
+description?: string | null, 
+/**
+ * One of [`COLORS`]; without it, that of the chapter around it or the site.
+ */
+color?: string | null, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 export type Page = { schemaVersion: number, id: string, title: string, slug: string, visibility: Visibility, status: Status, blocks: Array<Block>, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
@@ -67,9 +75,22 @@ export type ProjectConfig = { schemaVersion: number, id: string, title: string, 
 /**
  * Order of the top-level pages and modules, by ID. Items missing here come last.
  */
-children: Array<string>, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+children: Array<string>, site?: Site | null, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 export type Severity = "error" | "warning";
+
+/**
+ * How the published website looks.
+ */
+export type Site = { 
+/**
+ * One of [`THEMES`]. Text, so that a theme from a newer version is kept.
+ */
+theme: string, 
+/**
+ * One of [`COLORS`].
+ */
+color: string, description: string, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 export type Status = "draft" | "ready" | "reviewed" | "published" | JsonValue;
 

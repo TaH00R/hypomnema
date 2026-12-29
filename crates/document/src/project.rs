@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use hypomnema_schema::{
-    Layout, Module, PROJECT_SCHEMA_VERSION, Page, ProjectConfig, Severity, is_safe_path,
-    is_valid_id, parse_page, validate_page,
+    COLORS, Layout, Module, PROJECT_SCHEMA_VERSION, Page, ProjectConfig, Severity, Site, THEMES,
+    is_safe_path, is_valid_id, parse_page, validate_page,
 };
 use serde::Serialize;
 
@@ -32,6 +32,11 @@ pub struct Project {
         ts(type = "{ content: string, simulations: string, assets: string }")
     )]
     pub layout: Layout,
+    #[cfg_attr(
+        test,
+        ts(type = "{ theme: string, color: string, description: string }")
+    )]
+    pub site: Site,
     pub children: Vec<Item>,
     pub issues: Vec<ProjectIssue>,
 }
@@ -55,6 +60,9 @@ pub struct Item {
     /// The page's file or the module's folder. Unique, unlike a damaged `id`.
     pub path: String,
     pub public: bool,
+    /// Only chapters have these two.
+    pub description: Option<String>,
+    pub color: Option<String>,
     pub children: Vec<Item>,
 }
 
@@ -115,11 +123,18 @@ pub fn load(files: &Files) -> Result<Project, ProjectError> {
     if config.title.trim().is_empty() {
         loader.error(CONFIG_FILE, "the project title is empty");
     }
+    let site = config.site.unwrap_or_default();
+    if !THEMES.contains(&site.theme.as_str()) {
+        let message = format!("the theme {:?} is not known", site.theme);
+        loader.report(CONFIG_FILE, Severity::Warning, message);
+    }
+    loader.check_color(CONFIG_FILE, &site.color);
     let children = loader.folder(&config.layout.content, &config.children, CONFIG_FILE);
     Ok(Project {
         id: config.id,
         title: config.title,
         layout: config.layout,
+        site,
         children,
         issues: loader.issues,
     })
@@ -221,6 +236,8 @@ impl<'a> Loader<'a> {
             title: stem.to_owned(),
             path: path.to_owned(),
             public: false,
+            description: None,
+            color: None,
             children: Vec::new(),
         };
         match parse_page(&self.files[path]) {
@@ -259,6 +276,8 @@ impl<'a> Loader<'a> {
             title: last_name(folder).to_owned(),
             path: folder.to_owned(),
             public: false,
+            description: None,
+            color: None,
             children: Vec::new(),
         };
         let mut order = Vec::new();
@@ -276,11 +295,23 @@ impl<'a> Loader<'a> {
                 self.claim(&module.id, &path);
                 item.id = Some(module.id);
                 item.title = module.title;
+                if let Some(color) = &module.color {
+                    self.check_color(&path, color);
+                }
+                item.description = module.description;
+                item.color = module.color;
                 order = module.children;
             }
         }
         item.children = self.folder(folder, &order, &path);
         item
+    }
+
+    fn check_color(&mut self, path: &str, color: &str) {
+        if !COLORS.contains(&color) {
+            let message = format!("the color {color:?} is not known");
+            self.report(path, Severity::Warning, message);
+        }
     }
 
     fn claim(&mut self, id: &str, path: &str) {

@@ -1,6 +1,7 @@
 import type { Edit, Item, Project } from "@hypomnema/core";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { errorText } from "./autosave";
+import { ColorField } from "./ColorField";
 import { newId } from "./ids";
 import { findItem, flatten, parentOf } from "./tree";
 
@@ -182,6 +183,8 @@ export function ItemDialog({ project, item, onEdit, onClose }: ItemProps) {
   const oldParent = parentOf(project, item.path);
   const oldIndex = Math.max(0, siblingsIn(oldParent).findIndex(({ path }) => path === item.path));
   const [title, setTitle] = useState(item.title);
+  const [description, setDescription] = useState(item.description ?? "");
+  const [color, setColor] = useState(item.color);
   const [parent, setParent] = useState(oldParent);
   const [index, setIndex] = useState(oldIndex);
   const others = siblingsIn(parent).filter(({ path }) => path !== item.path);
@@ -189,6 +192,9 @@ export function ItemDialog({ project, item, onEdit, onClose }: ItemProps) {
   const submit = async () => {
     if (item.kind === "module" && (title !== item.title || item.id === null)) {
       await onEdit({ type: "renameModule", path: item.path, title, id: newId("m") });
+    }
+    if (color !== item.color || description.trim() !== (item.description ?? "")) {
+      await onEdit({ type: "describeModule", path: item.path, description, color });
     }
     if (parent !== oldParent || index !== oldIndex) {
       await onEdit({ type: "move", path: item.path, parent, index });
@@ -208,7 +214,26 @@ export function ItemDialog({ project, item, onEdit, onClose }: ItemProps) {
       onClose={onClose}
       remove={{ warning, onRemove: () => onEdit({ type: "remove", path: item.path }) }}
     >
-      {item.kind === "module" && <NameField value={title} onChange={setTitle} />}
+      {item.kind === "module" && (
+        <>
+          <NameField value={title} onChange={setTitle} />
+          <label>
+            Introduction on the website
+            <textarea
+              rows={2}
+              maxLength={300}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </label>
+          <ColorField
+            legend="Color on the website"
+            none="Same as around it"
+            value={color}
+            onChange={setColor}
+          />
+        </>
+      )}
       <ChapterField
         project={project}
         value={parent}

@@ -5,11 +5,11 @@ import { renderEquation } from "./equation";
 // Preview and published pages both come from here, so nothing in this file may depend on
 // where it runs: no effects, no browser APIs, no clock or random values.
 
-/** A page as readers see it. */
-export function PageView({ page }: { page: Page }) {
+/** A page as readers see it. `titled` is false where the title is already shown above. */
+export function PageView({ page, titled = true }: { page: Page; titled?: boolean }) {
   return (
     <article className="hyp-page">
-      <h1>{page.title}</h1>
+      {titled && <h1>{page.title}</h1>}
       {page.blocks.map((block, index) => (
         <BlockView key={index} block={block} />
       ))}
@@ -76,7 +76,7 @@ const MARKS = [
 ] as const;
 
 /** Returns `undefined` if the text is malformed. */
-function renderText(text: JsonValue | undefined): ReactNode[] | undefined {
+export function renderText(text: JsonValue | undefined): ReactNode[] | undefined {
   if (!Array.isArray(text)) return undefined;
   const nodes: ReactNode[] = [];
   for (const run of text) {

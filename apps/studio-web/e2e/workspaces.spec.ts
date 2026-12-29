@@ -234,5 +234,5 @@ test("opening a file again replaces the page only if the author agrees", async (
   page.once("dialog", (asked) => asked.accept());
   await open(page, changed);
   await expect.poll(() => exported(page)).toContain('"extra": 1');
-  await expect(page.getByRole("button", { name: title, exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: `${title} on the website`, exact: true })).toHaveCount(1);
 });

@@ -14,8 +14,44 @@ pub struct ProjectConfig {
     /// Order of the top-level pages and modules, by ID. Items missing here come last.
     #[serde(default)]
     pub children: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site: Option<Site>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
+}
+
+/// How the published website looks.
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "schema.ts"))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Site {
+    /// One of [`THEMES`]. Text, so that a theme from a newer version is kept.
+    pub theme: String,
+    /// One of [`COLORS`].
+    pub color: String,
+    pub description: String,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// The first one is the default.
+pub const THEMES: [&str; 5] = ["modern", "minimal", "textbook", "technical", "vivid"];
+
+/// Names instead of values, because each one has a readable light and dark version. The
+/// first one is the default.
+pub const COLORS: [&str; 8] = [
+    "teal", "blue", "green", "purple", "red", "orange", "pink", "gray",
+];
+
+impl Default for Site {
+    fn default() -> Self {
+        Self {
+            theme: THEMES[0].into(),
+            color: COLORS[0].into(),
+            description: String::new(),
+            extra: Map::new(),
+        }
+    }
 }
 
 /// Folders the author chose, relative to the config file. Nothing outside them is changed.
@@ -52,6 +88,12 @@ pub struct Module {
     /// Same meaning as [`ProjectConfig::children`].
     #[serde(default)]
     pub children: Vec<String>,
+    /// Introduces the chapter on the website.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// One of [`COLORS`]; without it, that of the chapter around it or the site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }

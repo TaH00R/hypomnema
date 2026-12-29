@@ -1,7 +1,7 @@
 //! Browser bindings for the core. Pages cross the boundary as JSON text, so Rust alone
 //! decides how source files are written.
 
-use hypomnema_document::{Edit, Files, apply, load, new_project, suggest_layout};
+use hypomnema_document::{Edit, Files, apply, load, new_project, plan_site, suggest_layout};
 use hypomnema_schema::{
     BlockEdit, Layout, SchemaError, join_page, parse_page, split_page, to_canonical_json,
     validate_page,
@@ -57,6 +57,13 @@ pub fn edit_project_js(files: &str, edit: &str) -> Result<String, JsError> {
 pub fn new_project_js(id: &str, title: &str, layout: &str) -> Result<String, JsError> {
     let layout: Layout = serde_json::from_str(layout)?;
     Ok(serde_json::to_string(&new_project(id, title, layout)?)?)
+}
+
+/// Takes a JSON object of file texts by path; returns `SitePlan` JSON.
+#[wasm_bindgen(js_name = planSite)]
+pub fn plan_site_js(files: &str) -> Result<String, JsError> {
+    let files: Files = serde_json::from_str(files)?;
+    Ok(serde_json::to_string(&plan_site(&files)?)?)
 }
 
 /// Takes a JSON array of paths; returns `Suggestion` JSON.

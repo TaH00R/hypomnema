@@ -1,0 +1,278 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { strFromU8, unzipSync } from "fflate";
+import { createServer, type Server } from "node:http";
+import { readFile } from "node:fs/promises";
+import { content, newPage, saved } from "./helpers";
+
+const nav = (page: Page) => page.getByRole("navigation", { name: "Pages" });
+const preview = (page: Page) => page.frameLocator("iframe");
+const openSite = (page: Page) => page.getByRole("button", { name: "Website", exact: true }).click();
+
+type Files = Record<string, string>;
+
+const doc = (id: string, title: string, visibility: string, blocks: unknown[] = []) =>
+  JSON.stringify({ schemaVersion: 1, id, slug: id, title, visibility, status: "draft", blocks });
+const chapter = (id: string, title: string, extra = {}) =>
+  JSON.stringify({ schemaVersion: 1, id, title, ...extra });
+const text = (id: string, text: string, type = "paragraph", more = {}) => ({
+  id,
+  type,
+  version: 1,
+  data: { ...more, text: [{ text }] },
+});
+
+const TUTORIAL: Files = {
+  "hypomnema.config.json": JSON.stringify({
+    schemaVersion: 1,
+    id: "w",
+    title: "ML Tutorial",
+    children: ["home", "maths", "models"],
+    site: { theme: "modern", color: "teal", description: "From the start" },
+  }),
+  "content/home.page.json": doc("home", "Home", "public", [text("a", "Welcome text")]),
+  "content/mathematics/_module.json": chapter("maths", "Mathematics", { color: "blue", description: "Foundations" }),
+  "content/mathematics/algebra/_module.json": chapter("algebra", "Linear algebra"),
+  "content/mathematics/algebra/vectors.page.json": doc("vectors", "Vectors", "public", [
+    text("h1", "Length", "heading", { level: 2 }),
+    { id: "e", type: "equation", version: 1, data: { latex: "\\sqrt{x}", display: true } },
+    text("h2", "Angle", "heading", { level: 2 }),
+    { id: "c", type: "code", version: 1, data: { code: "print(1)", language: "python" } },
+  ]),
+  "content/mathematics/algebra/draft.page.json": doc("draft", "Unfinished draft", "private"),
+  "content/models/_module.json": chapter("models", "Models", { color: "orange" }),
+  "content/models/regression.page.json": doc("regression", "Regression", "public", [text("r", "Fit a line")]),
+};
+
+/** Puts files into the workspace that the studio opened with. */
+async function seed(page: Page, files: Files) {
+  await page.goto("/");
+  await expect(page.getByText("Write your first page")).toBeVisible();
+  await page.evaluate(
+    (files) =>
+      new Promise<void>((done, fail) => {
+        const request = indexedDB.open("hypomnema");
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction(["workspaces", "files"], "readwrite");
+          tx.objectStore("workspaces").getAllKeys().onsuccess = (event) => {
+            const [workspace] = (event.target as IDBRequest<IDBValidKey[]>).result;
+            for (const [path, source] of Object.entries(files))
+              tx.objectStore("files").put({ workspace, path, source, revision: 1 });
+          };
+          tx.oncomplete = () => (db.close(), done());
+          tx.onerror = () => fail(tx.error);
+        };
+      }),
+    files,
+  );
+  await page.reload();
+  await expect(nav(page).getByRole("button", { name: /^Regression/ })).toBeVisible();
+}
+
+async function downloadSite(page: Page): Promise<Files> {
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download" }).click();
+  const zip = unzipSync(await readFile(await (await download).path()));
+  return Object.fromEntries(Object.entries(zip).map(([path, bytes]) => [path, strFromU8(bytes)]));
+}
+
+const TYPES: Record<string, string> = { html: "text/html; charset=utf-8", css: "text/css" };
+
+/** Serves the files below `base`, as GitHub Pages does for a project. */
+async function serve(files: Files, base: string): Promise<{ server: Server; origin: string }> {
+  const server = createServer((request, response) => {
+    let path = decodeURIComponent(request.url!.split("?")[0]!);
+    if (path.endsWith("/")) path += "index.html";
+    const body = path.startsWith(base) ? files[path.slice(base.length)] : undefined;
+    const type = TYPES[path.split(".").pop()!] ?? "text/plain";
+    response.writeHead(body === undefined ? 404 : 200, { "content-type": type }).end(body);
+  });
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+  const { port } = server.address() as { port: number };
+  return { server, origin: `http://127.0.0.1:${port}` };
+}
+
+test("pages stay private until they are chosen, and the preview follows", async ({ page }) => {
+  await page.goto("/");
+  await newPage(page, "First lesson");
+  await content(page).click();
+  await page.keyboard.type("Hello readers");
+  await saved(page);
+  await openSite(page);
+  await expect(page.getByRole("status")).toContainText("0 of 1 page is on the website");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Download" })).toBeDisabled();
+
+  await page.getByRole("checkbox", { name: "First lesson" }).check();
+  await expect(preview(page).getByText("Hello readers")).toBeVisible();
+  await page.reload();
+  await openSite(page);
+  await expect(page.getByRole("checkbox", { name: "First lesson" })).toBeChecked();
+  await page.getByRole("checkbox", { name: "First lesson" }).uncheck();
+  await expect(page.locator("iframe")).toHaveCount(0);
+});
+
+test("a chapter's box puts all its pages on the website", async ({ page }) => {
+  await seed(page, TUTORIAL);
+  await openSite(page);
+  const maths = page.getByRole("checkbox", { name: "Mathematics" });
+  await expect(maths).toHaveJSProperty("indeterminate", true);
+  await maths.check();
+  await expect(page.getByRole("checkbox", { name: "Unfinished draft" })).toBeChecked();
+  await maths.uncheck();
+  await expect(page.getByRole("checkbox", { name: "Vectors" })).not.toBeChecked();
+  await expect(preview(page).getByRole("link", { name: "Mathematics" })).toHaveCount(0);
+});
+
+test("two quick choices are both kept", async ({ page }) => {
+  await seed(page, TUTORIAL);
+  await openSite(page);
+  await expect(preview(page).getByText("Welcome text")).toBeVisible();
+  await page.evaluate(() => {
+    for (const label of ["Vivid", "Regression"])
+      [...document.querySelectorAll<HTMLElement>(".site-settings label")]
+        .find((e) => e.textContent!.startsWith(label))!
+        .click();
+    document.querySelector<HTMLElement>(".site-settings [title=red]")!.click();
+  });
+  await expect(preview(page).locator("html")).toHaveAttribute("data-color", "red");
+  await page.reload();
+  await openSite(page);
+  await expect(page.getByRole("radio", { name: /Vivid/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "red", exact: true })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Regression" })).not.toBeChecked();
+});
+
+test("the preview can be browsed, and styles are kept", async ({ page }) => {
+  await seed(page, TUTORIAL);
+  await openSite(page);
+  const site = preview(page);
+  await site.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Mathematics" }).click();
+  await expect(site.getByText("Foundations")).toBeVisible();
+  await expect(site.locator("html")).toHaveAttribute("data-color", "blue");
+  await site.getByRole("navigation", { name: "Mathematics" }).getByRole("link", { name: "Vectors" }).click();
+  await expect(site.getByRole("heading", { level: 1 })).toHaveText("Vectors");
+
+  await page.getByRole("radio", { name: /Textbook/ }).check();
+  await expect(site.locator("html")).toHaveAttribute("data-theme", "textbook");
+  await expect(site.getByRole("heading", { level: 1 })).toHaveText("Vectors");
+  await page.getByRole("radio", { name: "purple" }).check();
+  await page.getByLabel("Short description").fill("All of it");
+  await page.getByLabel("Short description").blur();
+  await site.getByRole("link", { name: "ML Tutorial" }).first().click();
+  await expect(site.getByText("All of it")).toBeVisible();
+  await expect(site.locator("html")).toHaveAttribute("data-color", "purple");
+
+  await nav(page).getByRole("button", { name: "Settings for Models" }).click();
+  await page.getByRole("dialog").getByRole("radio", { name: "green" }).check();
+  await page.getByRole("dialog").getByLabel("Introduction on the website").fill("Learn from data");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(site.getByText("Learn from data")).toBeVisible();
+  await expect(site.locator('.cards > [data-color="green"]')).toHaveCount(1);
+});
+
+test("the downloaded website holds nothing private and works in a subfolder", async ({ page, browser }) => {
+  await seed(page, TUTORIAL);
+  await openSite(page);
+  await expect(preview(page).getByText("Welcome text")).toBeVisible();
+  const files = await downloadSite(page);
+  expect(Object.keys(files).sort()).toEqual([
+    "index.html",
+    "mathematics/algebra/index.html",
+    "mathematics/algebra/vectors/index.html",
+    "mathematics/index.html",
+    "models/index.html",
+    "models/regression/index.html",
+    "site-files/math.css",
+    "site-files/site.css",
+  ]);
+  const all = JSON.stringify(files);
+  for (const secret of ["draft", "Unfinished", "<script"]) expect(all).not.toContain(secret);
+
+  for (const base of ["/", "/some-repo/"]) {
+    const { server, origin } = await serve(files, base);
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const reader = await context.newPage();
+    const failed: string[] = [];
+    reader.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico") && failed.push(r.url()));
+    const visited: string[] = [];
+    await reader.goto(origin + base);
+    // "Next" leads through the whole website.
+    for (;;) {
+      visited.push(await reader.title());
+      const hrefs = await reader.locator("a").evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
+      for (const href of new Set(hrefs)) {
+        expect(href.startsWith(origin + base), href).toBe(true);
+        expect((await reader.request.get(href)).status(), href).toBe(200);
+      }
+      const next = reader.locator('a[rel="next"], .start .cards h2 a').first();
+      if ((await next.count()) === 0 || visited.length > 9) break;
+      await next.click();
+    }
+    expect(visited).toHaveLength(6);
+    expect(failed).toEqual([]);
+    await context.close();
+    server.close();
+  }
+});
+
+for (const theme of ["Modern", "Minimal", "Textbook", "Technical", "Vivid"]) {
+  test(`the ${theme} theme is accessible in light and dark, on a computer and a phone`, async ({ page, context }) => {
+    await seed(page, TUTORIAL);
+    await openSite(page);
+    await page.getByRole("radio", { name: new RegExp(theme) }).check();
+    await expect(preview(page).locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
+    const files = await downloadSite(page);
+    const { server, origin } = await serve(files, "/");
+    const reader = await context.newPage();
+    for (const colorScheme of ["light", "dark"] as const) {
+      await reader.emulateMedia({ colorScheme });
+      for (const path of ["/", "/mathematics/", "/mathematics/algebra/vectors/", "/models/regression/"]) {
+        for (const width of [1400, 390]) {
+          await reader.setViewportSize({ width, height: 800 });
+          await reader.goto(origin + path);
+          const { violations } = await new AxeBuilder({ page: reader }).analyze();
+          const found = violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html.slice(0, 120))]);
+          expect(found, `${colorScheme} ${path} ${width}`).toEqual([]);
+          const overflow = await reader.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          expect(overflow, `${path} ${width}`).toBeLessThanOrEqual(0);
+        }
+      }
+    }
+    // Every color, on the page that uses it most.
+    for (const colorScheme of ["light", "dark"] as const) {
+      await reader.emulateMedia({ colorScheme });
+      await reader.setViewportSize({ width: 1400, height: 800 });
+      await reader.goto(`${origin}/`);
+      for (const color of ["teal", "blue", "green", "purple", "red", "orange", "pink", "gray"]) {
+        await reader.evaluate((color) => {
+          for (const e of document.querySelectorAll("[data-color]")) e.setAttribute("data-color", color);
+        }, color);
+        const { violations } = await new AxeBuilder({ page: reader }).withRules(["color-contrast"]).analyze();
+        expect(violations.flatMap(({ nodes }) => nodes.map(({ html }) => html)), `${colorScheme} ${color}`).toEqual([]);
+      }
+    }
+    server.close();
+  });
+}
+
+test("every app theme is readable, and the choice is kept", async ({ page }) => {
+  await seed(page, TUTORIAL);
+  await openSite(page);
+  await expect(preview(page).getByText("Welcome text")).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Appearance" }).click();
+  for (const mode of ["Light", "Dark"]) {
+    await page.getByRole("radio", { name: mode, exact: true }).check({ force: true });
+    for (const look of ["Teal", "Ocean", "Iris", "Paper", "Mono"]) {
+      await page.getByRole("radio", { name: look, exact: true }).check({ force: true });
+      const { violations } = await new AxeBuilder({ page }).exclude("iframe").analyze();
+      const found = violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html.slice(0, 120))]);
+      expect(found, `${look} ${mode}`).toEqual([]);
+    }
+  }
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-look", "mono");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+});

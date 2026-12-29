@@ -170,6 +170,25 @@ that commit (the base).
 - **GitHub features exist only if the build has a broker address** (`BROKER_URL`), which is also the only other
   address the content security policy allows.
 
+### D17. The website (2026-12-29)
+`plan_site` in Rust decides which pages the website has, their addresses and their order. `renderSite` turns that plan
+into files. The renderer never looks for pages itself, so private pages cannot slip in.
+
+- **Addresses follow folders:** the chapter's folder name, then the page's `slug`. The first public page at the top
+  level opens the start page. Chapters without public pages are left out, including their names.
+- **Problems block the website:** two pages with one address, an address that is not valid, or a page from a newer
+  version. No page is ever left out silently.
+- **Style is stored apart from lessons,** in `site` of the config and `color` and `description` of a chapter. Themes
+  and colors are names from fixed lists, so no CSS from a project reaches a page. An unknown name is kept, gives a
+  warning and shows as the first one.
+- **One theme for the whole website, one color per chapter.** Chapters inside take the color of the one around them.
+- **Pages have no scripts** and only relative links, so the same files work at a domain root, in a subfolder and, with
+  `index.html` in the links, straight from a folder.
+- **`setPublic` is the only edit that changes visibility.** It decides what the next website holds. It publishes
+  nothing.
+- **The preview frame has `allow-same-origin` but never `allow-scripts`.** The studio follows its links from outside.
+- **The studio's own look** is a setting of the browser and is not stored in projects.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

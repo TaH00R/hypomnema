@@ -1,5 +1,5 @@
 import type { BlockEdit, Issue, Page, PageParts } from "./generated/schema";
-import type { Change, Edit, Project, Suggestion } from "./generated/document";
+import type { Change, Edit, Project, SitePlan, Suggestion } from "./generated/document";
 import type { Graph, Output } from "./generated/simulation";
 import init, {
   canonicalizePage,
@@ -8,6 +8,7 @@ import init, {
   loadProject as loadProjectJson,
   newProject as newProjectJson,
   runSimulation as runSimulationJson,
+  planSite as planSiteJson,
   suggestLayout as suggestLayoutJson,
   splitPage as splitPageJson,
   validatePage as validatePageJson,
@@ -73,6 +74,11 @@ export function editProject(files: Files, edit: Edit): Change[] {
 
 export function newProject(id: string, title: string, folders: Folders): Change[] {
   return JSON.parse(newProjectJson(id, title, JSON.stringify(folders))) as Change[];
+}
+
+/** Decides which pages the website has and where. Private pages are not in the result. */
+export function planSite(files: Files): SitePlan {
+  return JSON.parse(planSiteJson(JSON.stringify(files))) as SitePlan;
 }
 
 /** Proposes folders for a repository from its file paths. */

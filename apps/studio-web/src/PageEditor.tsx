@@ -23,6 +23,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Autosave, errorText, type SaveStatus } from "./autosave";
 import { blockToNode, docToEdits } from "./blocks";
+import { download } from "./download";
 import { extensions } from "./extensions";
 import { newId } from "./ids";
 import { Menu } from "./Menu";
@@ -220,15 +221,6 @@ export function PageEditor({ stored, lead, onSaved, onReady }: Props) {
       </article>
     </main>
   );
-}
-
-function download(name: string, type: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 const STYLES = [

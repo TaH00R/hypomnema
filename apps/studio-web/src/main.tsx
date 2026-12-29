@@ -4,6 +4,9 @@ import "katex/dist/katex.min.css";
 import "@hypomnema/renderer/page.css";
 import "./style.css";
 import { App } from "./App";
+import { applyAppearance } from "./appearance";
+
+applyAppearance();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

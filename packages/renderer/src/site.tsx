@@ -1,0 +1,254 @@
+import { parsePage, type Files, type Page, type SiteEntry, type SitePlan } from "@hypomnema/core";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PageView, renderText } from "./PageView";
+
+// Everything comes from the plan, which has no private pages. Do not look for pages in
+// `files` in any other way.
+
+/** Holds the style sheets. The plan keeps this address free. */
+const ASSETS = "site-files";
+
+/** No scripts at all; everything comes from the website itself. */
+const POLICY =
+  "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; " +
+  "img-src 'self' data:; base-uri 'none'; form-action 'none'";
+
+export interface Styles {
+  /** Trusted CSS for all pages, with the theme's fonts inside. */
+  theme: string;
+  /** Trusted CSS for pages with formulas. */
+  math: string;
+}
+
+interface Options {
+  /** Puts the styles into the page instead of linking to them. */
+  inline?: Styles;
+  /** Links name `index.html`, for opening the files without a web server. */
+  indexFiles?: boolean;
+}
+
+/** The start page and every other page in reading order. */
+export function listPages(plan: SitePlan): SiteEntry[] {
+  const flatten = (entries: SiteEntry[]): SiteEntry[] =>
+    entries.flatMap((entry) => [entry, ...flatten(entry.children)]);
+  return [startPage(plan), ...flatten(plan.entries)];
+}
+
+const startPage = (plan: SitePlan): SiteEntry =>
+  plan.home ?? {
+    kind: "module",
+    title: plan.title,
+    path: "",
+    url: "",
+    description: null,
+    color: plan.color,
+    children: [],
+  };
+
+/** Builds all files of the website. The same input always gives the same text. */
+export function renderSite(
+  plan: SitePlan,
+  files: Files,
+  styles: Styles,
+  indexFiles = false,
+): Files {
+  const site: Files = { [`${ASSETS}/site.css`]: styles.theme };
+  for (const entry of listPages(plan)) {
+    const html = renderSitePage(plan, files, entry.url, { indexFiles });
+    if (usesMath(html)) site[`${ASSETS}/math.css`] = styles.math;
+    site[entry.url ? `${entry.url}/index.html` : "index.html"] = html;
+  }
+  return site;
+}
+
+const usesMath = (html: string) => html.includes('class="katex');
+
+/** Builds the page at `url`, which must be in the plan. */
+export function renderSitePage(
+  plan: SitePlan,
+  files: Files,
+  url: string,
+  { inline, indexFiles = false }: Options = {},
+): string {
+  const pages = listPages(plan);
+  const index = pages.findIndex((entry) => entry.url === url);
+  const entry = pages[index];
+  if (!entry) throw new Error(`there is no page at ${url}`);
+  const isStart = url === "";
+  const page = entry.kind === "page" ? parsePage(files[entry.path]!) : undefined;
+
+  const up = url === "" ? "./" : "../".repeat(url.split("/").length);
+  const link = (target: string) => {
+    const path = target.split("/").map(encodeURIComponent).join("/");
+    return up + (path && `${path}/`) + (indexFiles ? "index.html" : "");
+  };
+  /** The chapters around this page, outermost first. */
+  const trail = pages.filter(
+    ({ kind, url: other }) => kind === "module" && other !== "" && url.startsWith(`${other}/`),
+  );
+  const section = plan.entries.find((other) => url === other.url || url.startsWith(`${other.url}/`));
+  const headings = page ? outline(page) : [];
+  const [previous, next] = [pages[index - 1], pages[index + 1]];
+  const current = (other: SiteEntry) => (other.url === url ? ("page" as const) : undefined);
+  const nameOf = (other: SiteEntry) => (other.url === "" ? plan.title : other.title);
+
+  const menu = (entries: SiteEntry[]): ReactNode => (
+    <ul>
+      {entries.map((other) => (
+        <li key={other.url} className={other.kind}>
+          <a href={link(other.url)} aria-current={current(other)}>
+            {other.title}
+          </a>
+          {other.children.length > 0 && menu(other.children)}
+        </li>
+      ))}
+    </ul>
+  );
+  const cards = (entries: SiteEntry[]) => (
+    <ul className="cards">
+      {entries.map((other) => (
+        <li key={other.url} className={other.kind} data-color={other.color}>
+          <h2>
+            <a href={link(other.url)}>{other.title}</a>
+          </h2>
+          {other.description && <p>{other.description}</p>}
+          {other.children.length > 0 && (
+            <ul>
+              {other.children.map((child) => (
+                <li key={child.url}>
+                  <a href={link(child.url)}>{child.title}</a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+
+  const body = (
+    <>
+      <a className="skip" href="#main">
+        Skip to the text
+      </a>
+      <header className="top">
+        <a className="brand" href={link("")} aria-current={isStart ? "page" : undefined}>
+          {plan.title}
+        </a>
+        {plan.entries.length > 0 && (
+          <nav aria-label="Sections">
+            {plan.entries.map((other) => (
+              <a
+                key={other.url}
+                href={link(other.url)}
+                data-color={other.color}
+                aria-current={current(other) ?? (other === section ? "true" : undefined)}
+              >
+                {other.title}
+              </a>
+            ))}
+          </nav>
+        )}
+      </header>
+      <div className={isStart ? "layout start" : "layout"}>
+        <main id="main">
+          {trail.length > 0 && (
+            <nav className="trail" aria-label="Where you are">
+              {trail.map((other) => (
+                <a key={other.url} href={link(other.url)}>
+                  {other.title}
+                </a>
+              ))}
+            </nav>
+          )}
+          {isStart ? (
+            <div className="hero">
+              <h1>{plan.title}</h1>
+              {plan.description && <p>{plan.description}</p>}
+            </div>
+          ) : (
+            !page && (
+              <div className="intro">
+                <h1>{entry.title}</h1>
+                {entry.description && <p>{entry.description}</p>}
+              </div>
+            )
+          )}
+          {page && <PageView page={page} titled={!isStart} />}
+          {isStart ? cards(plan.entries) : !page && cards(entry.children)}
+          {!isStart && (
+            <nav className="turn" aria-label="Previous and next">
+              {previous && (
+                <a href={link(previous.url)} rel="prev">
+                  <span>Previous</span> {nameOf(previous)}
+                </a>
+              )}
+              {next && (
+                <a href={link(next.url)} rel="next">
+                  <span>Next</span> {nameOf(next)}
+                </a>
+              )}
+            </nav>
+          )}
+        </main>
+        {!isStart && section && section.children.length > 0 && (
+          <nav className="side" id="contents" aria-label={section.title}>
+            {menu([section])}
+          </nav>
+        )}
+        {headings.length > 1 && !isStart && (
+          <nav className="outline" aria-label="On this page">
+            <p>On this page</p>
+            <ul>
+              {headings.map(({ id, level, text }) => (
+                <li key={id} data-level={level}>
+                  <a href={`#${id}`}>{text}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+      </div>
+      <footer>{plan.title}</footer>
+    </>
+  );
+  const content = renderToStaticMarkup(body);
+  const css = inline && inline.theme + (usesMath(content) ? inline.math : "");
+  const description = entry.description ?? (isStart ? plan.description : "");
+  return (
+    "<!doctype html>\n" +
+    renderToStaticMarkup(
+      <html lang="en" data-theme={plan.theme} data-color={isStart ? plan.color : entry.color}>
+        <head>
+          <meta charSet="utf-8" />
+          <meta httpEquiv="Content-Security-Policy" content={POLICY} />
+          <meta name="viewport" content="width=device-width" />
+          <meta name="referrer" content="strict-origin-when-cross-origin" />
+          {description && <meta name="description" content={description} />}
+          <title>{isStart ? plan.title : `${entry.title} – ${plan.title}`}</title>
+          {css === undefined ? (
+            <>
+              <link rel="stylesheet" href={`${up}${ASSETS}/site.css`} />
+              {usesMath(content) && <link rel="stylesheet" href={`${up}${ASSETS}/math.css`} />}
+            </>
+          ) : (
+            <style dangerouslySetInnerHTML={{ __html: css }} />
+          )}
+        </head>
+        <body dangerouslySetInnerHTML={{ __html: content }} />
+      </html>,
+    ) +
+    "\n"
+  );
+}
+
+/** The larger headings of a page, for its table of contents. */
+function outline(page: Page) {
+  return page.blocks.flatMap(({ id, type, version, data }) => {
+    if (type !== "heading" || version !== 1 || typeof data !== "object" || !data) return [];
+    const { level, text } = data as { level?: unknown; text?: Parameters<typeof renderText>[0] };
+    const shown = renderText(text);
+    return (level === 2 || level === 3) && shown?.length ? [{ id, level, text: shown }] : [];
+  });
+}

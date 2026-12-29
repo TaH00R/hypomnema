@@ -78,7 +78,7 @@ preferred technology fails its check, change it now.
       losing local work; files outside the layout are never changed.
 - [x] **P1.4a Formulas in sentences** (moved up from Phase 2). *Check:* they survive save, copy and paste, work by
       keyboard, and look the same in the editor, preview and saved page; long formulas show that they scroll.
-- [ ] **P1.9 Site with sections and themes** (moved up, with parts of Phase 4). Public pages become one linked
+- [x] **P1.9 Site with sections and themes** (moved up, with parts of Phase 4). Public pages become one linked
       static site with top and side menus, section pages, themes and section colours. *Check:* private pages are
       absent everywhere; works at a domain root and in a subfolder; accessible in every theme, light and dark.
 - [ ] **P1.10 Publish** (basic part of Phase 5). Put the site on GitHub Pages after a review. *Check:* nothing is

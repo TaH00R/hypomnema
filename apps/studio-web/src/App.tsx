@@ -15,11 +15,13 @@ import {
   FolderPlus,
   FolderSync,
   FileUp,
+  Globe,
   PanelLeft,
   Plus,
   Settings,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { AppearanceMenu } from "./appearance";
 import { errorText } from "./autosave";
 import { ItemDialog, NewItemDialog, WorkspaceDialog } from "./dialogs";
 import { brokerUrl } from "./github";
@@ -40,7 +42,11 @@ import {
 import { diff } from "./sync";
 import { findItem, parentOf } from "./tree";
 
+/** Loaded on demand: writing does not need the website's fonts and HTML renderer. */
+const SiteView = lazy(async () => ({ default: (await import("./SiteView")).SiteView }));
+
 type Open =
+  | { kind: "site" }
   | { kind: "page"; page: OpenPage; opening: number }
   | { kind: "damaged"; path: string; source: string; reason: string };
 
@@ -67,7 +73,12 @@ export function App() {
   const openings = useRef(0);
   /** The workspace on screen, for work that finishes after a switch. */
   const shown = useRef("");
-  const currentPath = current?.kind === "page" ? current.page.path : current?.path;
+  const currentPath =
+    current?.kind === "page"
+      ? current.page.path
+      : current?.kind === "damaged"
+        ? current.path
+        : undefined;
 
   const openDialog = (dialog: DialogState) =>
     setDialog({ ...dialog, opening: ++openings.current });
@@ -226,6 +237,7 @@ export function App() {
                   onClick={() => leaveTo(() => showPage(workspace, item.path))}
                 >
                   {name}
+                  {item.public && <Globe className="public" role="img" aria-label="on the website" />}
                 </button>
               ) : (
                 <button
@@ -286,6 +298,7 @@ export function App() {
         <h1>
           <Mark />
           Hypomnema
+          <AppearanceMenu />
         </h1>
         <div className="row workspace">
           <select
@@ -358,6 +371,20 @@ export function App() {
           </details>
         )}
         <div className="foot">
+          {project && (
+            <button
+              aria-pressed={current?.kind === "site"}
+              onClick={() =>
+                leaveTo(async () => {
+                  close();
+                  setNavOpen(false);
+                  setCurrent({ kind: "site" });
+                })
+              }
+            >
+              <Globe aria-hidden /> Website
+            </button>
+          )}
           {brokerUrl && project && (
             <button onClick={() => leaveTo(async () => openDialog({ kind: "saveToGitHub" }))}>
               <FolderSync aria-hidden /> Save to GitHub
@@ -377,7 +404,7 @@ export function App() {
             {error}
           </p>
         )}
-        {current?.kind !== "page" && <header className="bar">{lead}</header>}
+        {(!current || current.kind === "damaged") && <header className="bar">{lead}</header>}
         {!current && (
           <main className="empty">
             <Mark />
@@ -403,6 +430,17 @@ export function App() {
             <p>It cannot be edited: {current.reason}</p>
             <pre>{current.source}</pre>
           </main>
+        )}
+        {current?.kind === "site" && project && (
+          <Suspense fallback={<main className="loading">Loading…</main>}>
+            <SiteView
+              key={workspace}
+              workspace={workspace}
+              project={project}
+              lead={lead}
+              onEdit={edit}
+            />
+          </Suspense>
         )}
         {current?.kind === "page" && (
           <PageEditor

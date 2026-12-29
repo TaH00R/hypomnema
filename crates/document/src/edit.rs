@@ -1,6 +1,6 @@
 use hypomnema_schema::{
-    Layout, Module, PAGE_SCHEMA_VERSION, PROJECT_SCHEMA_VERSION, Page, ProjectConfig, SchemaError,
-    Status, Visibility, is_valid_id, parse_page, to_canonical_json,
+    COLORS, Layout, Module, PAGE_SCHEMA_VERSION, PROJECT_SCHEMA_VERSION, Page, ProjectConfig,
+    SchemaError, Status, THEMES, Visibility, is_valid_id, parse_page, to_canonical_json,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Map;
@@ -51,6 +51,23 @@ pub enum Edit {
         title: String,
         id: String,
     },
+    /// How the website looks.
+    SetSite {
+        theme: String,
+        color: String,
+        description: String,
+    },
+    /// How a chapter appears on the website. `color` is `null` to use the one around it.
+    DescribeModule {
+        path: String,
+        description: String,
+        color: Option<String>,
+    },
+    /// Puts pages on the website or takes them off it. The only edit that does so.
+    SetPublic {
+        paths: Vec<String>,
+        public: bool,
+    },
     /// Puts an item at `index` among the other items of `parent`.
     Move {
         path: String,
@@ -87,6 +104,8 @@ pub enum EditError {
     IntoItself,
     #[error("give the chapter {0:?} a title first")]
     UntitledModule(String),
+    #[error("{0:?} is not a known theme or color")]
+    UnknownStyle(String),
     #[error("there is already a file at {0:?}")]
     Occupied(String),
     #[error("{0:?} has a problem that must be fixed first")]
@@ -107,6 +126,7 @@ pub fn new_project(id: &str, title: &str, layout: Layout) -> Result<Vec<Change>>
         title: checked_title(title)?,
         layout,
         children: Vec::new(),
+        site: None,
         extra: Map::new(),
     };
     Ok(vec![Change {
@@ -174,6 +194,8 @@ impl Editor {
                     id: id.clone(),
                     title,
                     children: Vec::new(),
+                    description: None,
+                    color: None,
                     extra: Map::new(),
                 };
                 self.write(format!("{folder}/{name}/{MODULE_FILE}"), &module)?;
@@ -215,10 +237,59 @@ impl Editor {
                         id,
                         title,
                         children: Vec::new(),
+                        description: None,
+                        color: None,
                         extra: Map::new(),
                     }
                 };
                 self.write(file, &module)
+            }
+            Edit::SetSite {
+                theme,
+                color,
+                description,
+            } => {
+                check_style(&THEMES, &theme)?;
+                check_style(&COLORS, &color)?;
+                let mut config = read_config(&self.after)?;
+                let site = config.site.get_or_insert_default();
+                site.theme = theme;
+                site.color = color;
+                site.description = description.trim().to_owned();
+                self.write(CONFIG_FILE.into(), &config)
+            }
+            Edit::DescribeModule {
+                path,
+                description,
+                color,
+            } => {
+                if let Some(color) = &color {
+                    check_style(&COLORS, color)?;
+                }
+                self.find_module(&path)?;
+                let mut module = self.read_module(&path)?;
+                let description = description.trim();
+                module.description = (!description.is_empty()).then(|| description.to_owned());
+                module.color = color;
+                self.write(format!("{path}/{MODULE_FILE}"), &module)
+            }
+            Edit::SetPublic { paths, public } => {
+                for path in paths {
+                    if self.find(&path)?.kind != ItemKind::Page {
+                        return Err(EditError::NotFound(path));
+                    }
+                    let mut page = parse_page(&self.after[&path])
+                        .map_err(|_| EditError::Damaged(path.clone()))?;
+                    if page.visibility.is_public() == public {
+                        continue;
+                    }
+                    page.visibility = match public {
+                        true => Visibility::Public,
+                        false => Visibility::Private,
+                    };
+                    self.write(path, &page)?;
+                }
+                Ok(())
             }
             Edit::Move {
                 path,
@@ -451,6 +522,14 @@ impl Editor {
         let numbered = (2..).map(|n| format!("{name}-{n}"));
         let mut names = std::iter::once(name.to_owned()).chain(numbered);
         names.find(free).expect("endless")
+    }
+}
+
+fn check_style(known: &[&str], name: &str) -> Result<()> {
+    if known.contains(&name) {
+        Ok(())
+    } else {
+        Err(EditError::UnknownStyle(name.to_owned()))
     }
 }
 
