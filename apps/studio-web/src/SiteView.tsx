@@ -133,7 +133,7 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
     if (!built) return;
     const { plan, files, styles } = built;
     const all = renderSite(plan, files, styles, true);
-    download("website.zip", "application/zip", pack(all));
+    download("website.zip", "application/zip", pack(all)).catch((error) => setError(errorText(error)));
   };
 
   return (

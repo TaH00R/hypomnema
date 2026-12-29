@@ -108,8 +108,8 @@ test("restoring a version never makes a page public", async ({ page }) => {
   const publicSource = await exported(page);
   expect(publicSource).toContain('"visibility": "public"');
   // Replacing the page by hand always keeps the version before.
-  page.on("dialog", (question) => question.accept());
   await open(page, publicSource.replace('"public"', '"private"').replace("Public text", "Private text"));
+  await dialog(page).getByRole("button", { name: "Replace" }).click();
   await expect(content(page)).toHaveText("Private text");
   await menu(page, "Page menu", "Earlier versions");
   await dialog(page).getByRole("button", { name: "Restore this version" }).click();
@@ -135,8 +135,8 @@ test("deleted pages come back, and history can be erased", async ({ page }) => {
 
   await menu(page, "Workspace menu", "Deleted pages");
   await expect(dialog(page)).toContainText("No page was deleted.");
-  page.on("dialog", (question) => question.accept());
   await dialog(page).getByRole("button", { name: "Erase history…" }).click();
+  await page.getByRole("dialog", { name: "Erase history?" }).getByRole("button", { name: "Erase", exact: true }).click();
   await dialog(page).getByRole("button", { name: "Close" }).click();
   await menu(page, "Page menu", "Earlier versions");
   await expect(dialog(page)).toContainText("There are none yet");

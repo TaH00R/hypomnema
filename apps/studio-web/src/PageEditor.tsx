@@ -193,6 +193,7 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages, a
       void autosave.flush();
       event.preventDefault();
     };
+    const onClosing = () => void autosave.flush();
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "s") return;
       // The browser would offer to save the studio itself.
@@ -202,19 +203,29 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages, a
     document.addEventListener("keydown", onKey);
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("beforeunload", onLeave);
+    // The desktop app says so before it closes, and waits a moment.
+    window.addEventListener("hypomnema-closing", onClosing);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("beforeunload", onLeave);
+      window.removeEventListener("hypomnema-closing", onClosing);
     };
   }, []);
 
-  const exportSource = () => download(`${stored.id}.page.json`, "application/json", build());
+  const exportSource = async () => {
+    try {
+      setFailure(undefined);
+      await download(`${stored.id}.page.json`, "application/json", build());
+    } catch (error) {
+      setFailure(`Not exported: ${errorText(error)}`);
+    }
+  };
   const exportWebPage = async () => {
     try {
       setFailure(undefined);
       const page = parsePage(build());
-      download(`${page.slug || page.id}.html`, "text/html", await buildWebPage(page, await loadImages(place, page)));
+      await download(`${page.slug || page.id}.html`, "text/html", await buildWebPage(page, await loadImages(place, page)));
     } catch (error) {
       setFailure(`Web page not saved: ${errorText(error)}`);
     }
@@ -269,7 +280,7 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages, a
           <button className="quiet" onClick={() => void exportWebPage()}>
             <CodeXml aria-hidden /> Save as web page
           </button>
-          <button className="quiet" onClick={exportSource}>
+          <button className="quiet" onClick={() => void exportSource()}>
             <FileDown aria-hidden /> Export
           </button>
         </Menu>
@@ -280,7 +291,7 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages, a
           <p>
             You are writing alone: {together.reason}. {!together.signedOut && "Your changes are still saved here."}
           </p>
-          {together.signedOut && <ConnectButton returnTo="page" />}
+          {together.signedOut && <ConnectButton returnTo="page" onConnected={() => live?.retry()} />}
         </div>
       )}
       {mine !== undefined && (

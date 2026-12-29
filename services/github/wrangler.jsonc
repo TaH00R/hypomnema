@@ -5,7 +5,7 @@
   // One address for the studio and this service, so that browsers send our cookie (D28).
   "assets": {
     "directory": "dist",
-    "run_worker_first": ["/login", "/callback", "/logout", "/api/*"]
+    "run_worker_first": ["/login", "/callback", "/logout", "/session", "/api/*"]
   },
   "durable_objects": {
     "bindings": [

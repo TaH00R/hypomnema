@@ -8,6 +8,9 @@ import { addFile, fetchImage, ImagePlaceContext } from "./images";
 import { prepareVideo } from "./videos";
 import { MathInput, useMathMode, type MathInputHandle } from "./MathInput";
 
+/** YouTube and Vimeo refuse pages without a web address, as in the apps for macOS and Linux. They get a link. */
+const canPlay = location.protocol !== "tauri:";
+
 function Formula({ latex, result }: { latex: string; result: ReturnType<typeof renderEquation> }) {
   if ("html" in result) return <div dangerouslySetInnerHTML={{ __html: result.html }} />;
   return (
@@ -304,7 +307,7 @@ export function VideoView({ node, editor, updateAttributes }: NodeViewProps) {
         </div>
       ) : (
         <>
-          <Video data={{ url: url!, title: title!, ...(width && height && { width, height }) }} src={src} canPlay />
+          <Video data={{ url: url!, title: title!, ...(width && height && { width, height }) }} src={src} canPlay={canPlay} />
           <div className="fields">
             <input
               aria-label="Title of the video"

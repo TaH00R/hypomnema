@@ -87,7 +87,7 @@ export function PublishDialog({ workspace, plan, files, styles, onClose }: Props
       onClose={onClose}
     >
       {note && <p role="status">{note}</p>}
-      {step.at === "signedOut" && <ConnectButton returnTo="publish" />}
+      {step.at === "signedOut" && <ConnectButton returnTo="publish" onConnected={start} />}
       {step.at === "failed" && (
         <p role="alert" className="error">
           {step.reason}

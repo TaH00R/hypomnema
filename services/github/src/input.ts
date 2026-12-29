@@ -104,6 +104,11 @@ export async function readBlob(request: Request): Promise<string> {
   return content;
 }
 
+/** What an app shows to get the sign-in that a browser made for it. */
+export async function readClaim(request: Request): Promise<{ code: string; verifier: string }> {
+  return readBody(request, object<{ code: string; verifier: string }>({ code: text, verifier: text }));
+}
+
 export async function readCommit(request: Request): Promise<Commit> {
   const body = await readBody(request, commit);
   const { branch, expectedHead, message, files, deletions } = body;

@@ -1,6 +1,7 @@
 import { CONFIG_FILE, isBinary, loadProject, type Change, type Files, type Folders } from "@hypomnema/core";
 
 import { toBase64, toBytes } from "./bytes";
+import { forgetSecret, isNative, readSecret } from "./native";
 
 // The browser never sees a GitHub token; `services/github` holds it (D13).
 
@@ -39,13 +40,19 @@ export class GitHubError extends Error {
 }
 
 async function request(path: string, body?: unknown): Promise<Response> {
+  const secret = isNative ? readSecret() : undefined;
+  if (isNative && !secret) throw new GitHubError("signedOut", "connect to GitHub first");
+  const headers = {
+    ...(body !== undefined && { "Content-Type": "application/json" }),
+    ...(secret && { Authorization: `Bearer ${secret}` }),
+  };
   let response: Response;
   try {
     response = await fetch(brokerUrl + path, {
-      credentials: "include",
+      credentials: isNative ? "omit" : "include",
+      headers,
       ...(body !== undefined && {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }),
     });
@@ -56,6 +63,7 @@ async function request(path: string, body?: unknown): Promise<Response> {
     throw new GitHubError("tooLarge", "these changes are too large to save at once");
   }
   if (response.ok) return response;
+  if (isNative && response.status === 401) forgetSecret();
   const { code, message } = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   throw new GitHubError(
     typeof code === "string" ? code : "unknown",
@@ -72,7 +80,10 @@ const at = ({ owner, name }: Omit<Place, "branch">) =>
   `/api/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
 
 export const listRepositories = () => call<Repository[]>("/api/repositories");
-export const signOut = () => call<void>("/logout", {});
+export async function signOut(): Promise<void> {
+  await call<void>("/logout", {});
+  if (isNative) forgetSecret();
+}
 
 export const readHead = (place: Place) =>
   call<{ head: string; private: boolean }>(
@@ -82,9 +93,13 @@ export const readHead = (place: Place) =>
 const livePath = (place: Place, room: string, lineage: string) =>
   `${at(place)}/live?${new URLSearchParams({ branch: place.branch, page: room, lineage })}`;
 
-/** Where people who edit a page together meet. */
-export const liveUrl = (place: Place, room: string, lineage: string) =>
-  brokerUrl.replace(/^http/, "ws") + livePath(place, room, lineage);
+/** Connects to where people who edit a page together meet. */
+export function openLive(place: Place, room: string, lineage: string): WebSocket {
+  const secret = isNative && readSecret();
+  // Browsers let a page send nothing else along.
+  const protocols = secret ? ["hypomnema", secret] : [];
+  return new WebSocket(brokerUrl.replace(/^http/, "ws") + livePath(place, room, lineage), protocols);
+}
 
 /** Fails with the reason if this person may not edit together. */
 export const checkLive = (place: Place, room: string, lineage: string) =>

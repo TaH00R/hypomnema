@@ -5,8 +5,11 @@ import "@hypomnema/renderer/page.css";
 import "./style.css";
 import { App } from "./App";
 import { applyAppearance } from "./appearance";
+import { brokerUrl } from "./github";
+import { isNative, listenForCodes } from "./native";
 
 applyAppearance();
+if (isNative) listenForCodes(brokerUrl);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

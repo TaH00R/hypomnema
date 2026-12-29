@@ -1,18 +1,55 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Hypomnema",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "identifier": "io.github.tah00r.hypomnema",
   "build": {
-    "frontendDist": "../../studio-web/dist"
+    "beforeBuildCommand": "pnpm build:web",
+    "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "Hypomnema", "width": 1200, "height": 800 }],
-    "security": { "capabilities": [] }
+    "windows": [],
+    "security": {
+      "capabilities": []
+    }
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "nsis", "dmg"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.icns", "icons/icon.ico"]
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage",
+      "nsis",
+      "dmg"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Education",
+    "shortDescription": "Write lessons with formulas and simulations",
+    "homepage": "https://github.com/TaH00R/hypomnema",
+    "macOS": {
+      "signingIdentity": "-"
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "hypomnema"
+        ]
+      },
+      "mobile": [
+        {
+          "scheme": [
+            "hypomnema"
+          ],
+          "appLink": false
+        }
+      ]
+    }
   }
 }

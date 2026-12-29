@@ -227,12 +227,12 @@ test("opening a file again replaces the page only if the author agrees", async (
   await saved(page);
   const changed = source.replace('"visibility"', '"extra": 1,\n  "visibility"');
   const title = JSON.parse(source).title as string;
-  page.once("dialog", (asked) => asked.dismiss());
   await open(page, changed);
+  await page.getByRole("dialog", { name: "Replace your saved copy?" }).getByRole("button", { name: "Cancel" }).click();
   await expect(tree(page)).toHaveCount(1);
   expect(await exported(page)).toBe(source);
-  page.once("dialog", (asked) => asked.accept());
   await open(page, changed);
+  await page.getByRole("dialog").getByRole("button", { name: "Replace" }).click();
   await expect.poll(() => exported(page)).toContain('"extra": 1');
   await expect(page.getByRole("button", { name: `${title} on the website`, exact: true })).toHaveCount(1);
 });

@@ -6,7 +6,7 @@ import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate, removeAwareness
 import * as Y from "yjs";
 import { pageContent } from "./blocks";
 import { extensions } from "./extensions";
-import { checkLive, GitHubError, liveUrl, type Place } from "./github";
+import { checkLive, GitHubError, openLive, type Place } from "./github";
 import { newId } from "./ids";
 import { hasProgram, type ImagePlace } from "./images";
 import { getFile, putFile } from "./store";
@@ -149,6 +149,12 @@ export class Live {
     for (const { wake } of this.#files.values()) wake();
   }
 
+  /** Tries again after the person has signed in. */
+  retry() {
+    this.#show({ status: "connecting", reason: undefined, signedOut: false });
+    void this.#connect();
+  }
+
   /** Gets a picture or video that this page shows from the others, and stores it. */
   fetchFile = (file: string): Promise<string | undefined> => {
     const known = this.#files.get(file);
@@ -214,7 +220,7 @@ export class Live {
     clearTimeout(this.#timer);
     const room = await roomOf(this.options.page);
     if (this.#socket || this.#ended) return;
-    const socket = new WebSocket(liveUrl(this.options.link, room, this.#lineage));
+    const socket = openLive(this.options.link, room, this.#lineage);
     this.#socket = socket;
     socket.binaryType = "arraybuffer";
     let isGreeted = false;

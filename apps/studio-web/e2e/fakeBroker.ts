@@ -45,6 +45,9 @@ export class FakeBroker {
   /** The live connection cannot be reached. */
   liveIsDown = false;
 
+  /** What an app has to show, if this stands in for an app's service. */
+  secret: string | undefined;
+
   constructor(files: Files) {
     this.commits = [{ message: "start", files }];
   }
@@ -89,12 +92,20 @@ export class FakeBroker {
     await context.route("http://broker.test/**", async (route) => {
       const request = route.request();
       const headers = {
-        "access-control-allow-origin": "http://localhost:4173",
+        "access-control-allow-origin": this.secret ? "http://localhost:4174" : "http://localhost:4173",
         "access-control-allow-credentials": "true",
-        "access-control-allow-headers": "content-type",
+        "access-control-allow-headers": "authorization, content-type",
       };
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
       const url = new URL(request.url());
+      if (this.secret) {
+        const isClaim = url.pathname === "/session";
+        if (isClaim && request.postDataJSON().code === "good") this.signedIn = true;
+        if (isClaim && this.signedIn) return route.fulfill({ headers, json: { secret: this.secret, lifetime: 600 } });
+        if (isClaim || request.headers()["authorization"] !== `Bearer ${this.secret}`) {
+          return route.fulfill({ status: 401, headers, json: { code: "signedOut", message: "connect to GitHub first" } });
+        }
+      }
       const reply = this.answer(url, request.method() === "POST" ? request.postDataJSON() : null);
       if (!reply) return route.abort();
       const [status, json] = reply;

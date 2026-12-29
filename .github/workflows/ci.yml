@@ -52,10 +52,11 @@ jobs:
       - run: pnpm --filter @hypomnema/core exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test
       - run: pnpm --filter @hypomnema/studio-web build
+      - run: pnpm --filter @hypomnema/studio-native build:web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: studio
-          path: apps/studio-web/dist
+          name: studio-native
+          path: apps/studio-native/dist
           retention-days: 1
 
   # Builds the desktop app and checks that a page survives a restart.
@@ -77,8 +78,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: studio
-          path: apps/studio-web/dist
+          name: studio-native
+          path: apps/studio-native/dist
       - run: |
           rustup toolchain install stable --profile minimal --component clippy,rustfmt
           rustup default stable
@@ -90,4 +91,5 @@ jobs:
           key: native-${{ runner.os }}-${{ hashFiles('apps/studio-native/src-tauri/Cargo.lock') }}
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --lib --locked
       - run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} cargo run --example smoke --locked

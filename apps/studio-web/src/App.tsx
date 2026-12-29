@@ -32,6 +32,7 @@ import { errorText } from "./autosave";
 import { pack, unpackBackup } from "./backup";
 import { ItemDialog, NewItemDialog, WorkspaceDialog } from "./dialogs";
 import { download } from "./download";
+import { ask } from "./ask";
 import { brokerUrl, type Place } from "./github";
 import { GitHubDialog, takeReturnAddress } from "./GitHubDialog";
 import { DeletedDialog, PageHistoryDialog } from "./HistoryDialogs";
@@ -118,7 +119,7 @@ export function App() {
   };
 
   const mayLeave = async () =>
-    (await flush.current()) || confirm("Your latest changes could not be saved. Discard them?");
+    (await flush.current()) || ask("Leave this page?", "Your latest changes could not be saved. If you leave, they are lost.", "Discard them");
 
   /** Reads the workspace's tree again. Returns nothing if it cannot be read. */
   const refresh = async (workspace: string) => {
@@ -285,7 +286,8 @@ export function App() {
       if (!(await mayLeave())) return;
       const stored = await getFile(workspace, existing.path);
       if (stored && stored.source !== source) {
-        if (!confirm(`Replace your saved copy of “${existing.title}”?`)) return;
+        const text = `Your saved copy of “${existing.title}” is different. It stays under Earlier versions.`;
+        if (!(await ask("Replace your saved copy?", text, "Replace"))) return;
         await saveFile(workspace, existing.path, source, stored.revision, true);
         await refresh(workspace);
       }
@@ -297,7 +299,7 @@ export function App() {
       const files = await readFiles(workspace);
       const name = title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "workspace";
       const day = new Date().toLocaleDateString("sv");
-      download(`${name}-backup-${day}.zip`, "application/zip", pack(files));
+      await download(`${name}-backup-${day}.zip`, "application/zip", pack(files));
     });
 
   const openBackupFile = (file: File) =>

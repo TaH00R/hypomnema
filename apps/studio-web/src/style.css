@@ -43,6 +43,8 @@
   --text: light-dark(#000000, #ffffff); --muted: light-dark(#4d4d4d, #b8b8b8); --on-accent: light-dark(#ffffff, #000000);
 }
 * { box-sizing: border-box; }
+/* Phones let apps draw below the clock and the bar at the bottom. */
+:root { --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px); }
 body { margin: 0; background: var(--canvas); color: var(--text); }
 svg { width: 1rem; height: 1rem; flex: none; }
 h1, h2 { line-height: 1.25; }
@@ -82,11 +84,13 @@ input:is([type="radio"], [type="checkbox"]) { accent-color: var(--accent); }
 .mark circle { fill: var(--on-accent); stroke: var(--accent); stroke-width: 1.2; }
 
 /* Page list */
-.studio { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100dvh; }
+.studio { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100dvh; padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); }
+.work { padding-block: var(--top) var(--bottom); }
+.work::before { content: ""; position: fixed; z-index: 2; inset: 0 0 auto; height: var(--top); background: var(--canvas); }
 nav {
   position: sticky; top: 0; z-index: 3;
   display: flex; flex-direction: column;
-  height: 100dvh; padding: 0.75rem 0.75rem 0.5rem;
+  height: 100dvh; padding: calc(0.75rem + var(--top)) 0.75rem calc(0.5rem + var(--bottom));
   border-right: 1px solid var(--line);
   background: var(--side);
 }
@@ -164,7 +168,7 @@ nav .issues li { margin: 0.35rem 0; overflow-wrap: anywhere; font-size: 0.8125re
 .bar [role="status"] { display: flex; align-items: center; gap: 0.35rem; }
 .show-nav, .backdrop { display: none; }
 .toolbar {
-  position: sticky; top: 0; z-index: 1;
+  position: sticky; top: var(--top); z-index: 1;
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem;
   padding: 0.3rem 1rem;
   border-block: 1px solid var(--line);
@@ -288,7 +292,7 @@ math-field::part(menu-toggle) { display: none; }
 .math-edit > span { display: block; margin-top: 0.25rem; white-space: normal; }
 
 /* Website */
-.site { display: flex; flex-direction: column; height: 100dvh; }
+.site { display: flex; flex-direction: column; height: calc(100dvh - var(--top) - var(--bottom)); }
 .site > .bar { border-bottom: 1px solid var(--line); }
 .site-columns { display: grid; grid-template-columns: 19rem minmax(0, 1fr); flex: 1; min-height: 0; }
 .site-settings { padding: 0.25rem 1rem 2rem; overflow-y: auto; border-right: 1px solid var(--line); }
@@ -375,7 +379,7 @@ nav h1 .menu { margin-left: auto; font-weight: 400; }
 
 /* Dialogs */
 dialog {
-  width: min(28rem, 100% - 2rem); max-height: calc(100dvh - 2rem); padding: 1.25rem;
+  width: min(28rem, 100% - 2rem); max-height: calc(100dvh - 2rem - var(--top) - var(--bottom)); padding: 1.25rem;
   border: 1px solid var(--line); border-radius: 12px;
   background: var(--canvas); color: inherit; box-shadow: var(--shadow);
 }

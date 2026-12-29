@@ -76,8 +76,9 @@ fn drive(script: &str) {
     context.config_mut().identifier += ".smoke";
     studio_native::builder()
         .setup(move |app| {
-            let window = app.get_webview_window("main").unwrap();
             let app = app.handle().clone();
+            studio_native::open(&app)?;
+            let window = app.get_webview_window("main").unwrap();
             thread::spawn(move || {
                 let deadline = Instant::now() + Duration::from_secs(40);
                 let (send, results) = mpsc::channel::<String>();

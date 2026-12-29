@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
@@ -320,10 +320,11 @@ test("a commit is finished even if the page closes", async () => {
 });
 
 /** Someone on a page, and the messages that arrived. */
-async function enter(lineage: string, origin = STUDIO) {
-  const headers = { Origin: origin, Cookie: browser.cookie };
+async function enter(lineage: string, origin = STUDIO, secret?: string) {
+  const headers = { Origin: origin, ...(secret ? {} : { Cookie: browser.cookie }) };
+  const protocols = secret ? ["hypomnema", secret] : [];
   // Node allows headers here, which browsers do not.
-  const socket = new WebSocket(service.url.replace("http", "ws") + LIVE + lineage, { headers } as any);
+  const socket = new WebSocket(service.url.replace("http", "ws") + LIVE + lineage, { headers, protocols } as any);
   socket.binaryType = "arraybuffer";
   const waiting: any[] = [];
   let wake = () => {};
@@ -382,4 +383,62 @@ test("it says why someone cannot edit together", async () => {
   expect(text).toContain("only people who can change this repository");
   expect(logged()).toContain("/live 403");
   expect(logged()).not.toContain("p_1");
+});
+
+const APP = "tauri://localhost";
+const hash = (text: string) => createHash("sha256").update(text).digest("base64url");
+
+test("an app gets the sign-in that a browser made for it, once", async () => {
+  const verifier = randomBytes(32).toString("base64url");
+  const signIn = async (code = "good") => {
+    const start = await browser.get(`/login?app=${hash(verifier)}`);
+    const state = new URL(start.headers.get("Location")!).searchParams.get("state");
+    return browser.get(`/callback?code=${code}&state=${state}`);
+  };
+  const page = await signIn();
+  const html = await page.text();
+  const code = /hypomnema:\/\/signed-in\?code=([\w-]{43})"/.exec(html)![1]!;
+  expect(page.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+  // The browser itself is not signed in, and is shown nothing that would be enough.
+  expect(browser.cookies.size).toBe(0);
+  expect(html).not.toContain(TOKEN);
+
+  const app = new Browser(service.url, APP);
+  const claim = (body: object, origin?: string) => app.post("/session", body, origin);
+  expect((await claim({ code, verifier }, "https://evil.example"))[0]).toBe(403);
+  const [status, session] = await claim({ code, verifier });
+  expect([status, session.lifetime]).toEqual([200, 28_800]);
+  expect(Object.keys(session).sort()).toEqual(["lifetime", "secret"]);
+  expect((await claim({ code, verifier }))[0]).toBe(400);
+
+  // Whoever sees the code but did not begin gets nothing, and uses it up.
+  const other = /code=([\w-]{43})"/.exec(await (await signIn()).text())![1]!;
+  expect((await claim({ code: other, verifier: "wrong" }))[0]).toBe(400);
+  expect((await claim({ code: other, verifier }))[0]).toBe(400);
+  expect((await browser.get("/login?app=x")).status).toBe(400);
+
+  const ask = (path: string, headers: Record<string, string>, method = "GET") =>
+    fetch(service.url + path, { method, headers });
+  const bearer = { Origin: APP, Authorization: `Bearer ${session.secret}` };
+  const listed = await ask("/api/repositories", bearer);
+  expect(listed.status).toBe(200);
+  expect(listed.headers.get("Access-Control-Allow-Origin")).toBe(APP);
+  expect(listed.headers.has("Access-Control-Allow-Credentials")).toBe(false);
+  // Only the apps may use a secret this way, and a cookie does nothing for them.
+  expect((await ask("/api/repositories", { ...bearer, Origin: "https://evil.example" })).status).toBe(401);
+  const cookie = { Origin: APP, Cookie: `hypomnema_session=${session.secret}` };
+  expect((await ask("/api/repositories", cookie)).status).toBe(401);
+  const asked = await ask("/api/repositories", { Origin: APP }, "OPTIONS");
+  expect(asked.headers.get("Access-Control-Allow-Headers")).toContain("authorization");
+
+  const person = await enter("one", APP, session.secret);
+  expect(person.socket.protocol).toBe("hypomnema");
+  expect(await person.hello()).toMatchObject({ login: "ada", others: 0 });
+  person.socket.close();
+  await expect(enter("one", APP, "wrong")).rejects.toThrow();
+
+  expect((await ask("/logout", bearer, "POST")).status).toBe(204);
+  expect((await ask("/api/repositories", bearer)).status).toBe(401);
+  expect(gitHub.state.revoked.length).toBe(1);
+  for (const text of [session.secret, code, verifier]) expect(logged()).not.toContain(text);
 });

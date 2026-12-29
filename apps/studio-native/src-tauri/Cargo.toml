@@ -1,7 +1,7 @@
 [package]
 name = "hypomnema-studio"
 description = "Hypomnema studio for desktop and mobile"
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 publish = false
 
@@ -16,4 +16,20 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+base64 = "0.22"
+serde_json = "1"
 tauri = { version = "2.13.1", features = [] }
+tauri-plugin-deep-link = "2.6.3"
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-fs = "2.8.0"
+tauri-plugin-opener = "2.7.3"
+
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-single-instance = { version = "2.5.5", features = ["deep-link"] }
+
+# Small rather than fast: the work is done in the web view.
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
+strip = true

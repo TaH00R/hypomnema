@@ -336,6 +336,23 @@ same checks would drift apart. Limits were checked against Cloudflare's docs on 
 - **When a daily limit is reached** GitHub features and editing together stop until the next day. Writing goes on, because
   the studio keeps everything in the browser.
 
+### D29. The apps for desktop and Android (2026-12-29)
+The same studio in a Tauri window. Everything that differs is in `native.ts`, `native` builds and `apps/studio-native`.
+- **People sign in with their own browser,** where they may be signed in to GitHub already, and which GitHub asks apps to
+  use. The browser comes back with a link, `hypomnema://signed-in?code=…`. Any program can claim such links, and
+  anyone can send someone a sign-in address. So the code is worth nothing without a secret that never leaves
+  the app that began, as in PKCE. It works once, for ten minutes, and can be pasted by hand.
+- **The app keeps its session secret itself** and sends it in a header, not a cookie. The service accepts it only
+  from the two addresses that Tauri gives apps. GitHub's token stays with the service (D13, D28).
+- **Two ways out of the page, both in Rust:** `save_file`, which always asks where, and links, which open in the
+  browser. No plugin is open to the page. The window itself shows only the studio and the two video players.
+- **Questions use our own dialog.** The dialog plugin replaces `confirm` with one that answers later, which counts as yes.
+- **YouTube and Vimeo refuse pages without a web address.** That is what macOS and Linux apps are, so there they are links.
+- **Android** has its own `MainActivity.kt` for the keyboard and the back button. The rest of its project is generated.
+- **Releases** are built by GitHub for a tag and wait as a draft. Android's signing key is a repository secret, and
+  updates only install with the same one. Windows and macOS warn, because their certificates cost money.
+- **Not yet:** updates by themselves, folders on the computer (P1.7), and iOS, which needs a Mac and a paid account.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

@@ -7,7 +7,7 @@ import {
   type Problem,
   type Suggestion,
 } from "@hypomnema/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorText } from "./autosave";
 import { Dialog } from "./dialogs";
 import {
@@ -27,6 +27,7 @@ import {
   type Repository,
 } from "./github";
 import { applyRemote, createWorkspace, editWorkspace, getLink, openRemote, readFiles, setLink } from "./store";
+import { beginSignIn, finishSignIn, isNative, SIGNED_IN } from "./native";
 import { NoteChoice, ProblemList } from "./NoteChoice";
 import { addNotes } from "./notes";
 import { applyChanges, diff, merge, type Merge } from "./sync";
@@ -257,7 +258,7 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
     >
       {note && <p role="status">{note}</p>}
       {step.at === "signedOut" && (
-        <ConnectButton returnTo={workspace ? "saveToGitHub" : "openFromGitHub"} />
+        <ConnectButton returnTo={workspace ? "saveToGitHub" : "openFromGitHub"} onConnected={start} />
       )}
       {step.at === "failed" && (
         <p role="alert" className="error">
@@ -461,14 +462,73 @@ type GitHubDialogKind = "saveToGitHub" | "openFromGitHub" | "publish" | "page";
 const rememberPlace = (dialog: GitHubDialogKind) =>
   sessionStorage.setItem(RETURN_TO, JSON.stringify({ address: location.hash, dialog }));
 
-export const ConnectButton = ({ returnTo }: { returnTo: GitHubDialogKind }) => (
+interface ConnectProps {
+  returnTo: GitHubDialogKind;
+  /** Only in the apps: in a browser, signing in leaves the studio and comes back. */
+  onConnected: () => void;
+}
+
+export const ConnectButton = ({ returnTo, onConnected }: ConnectProps) => (
   <>
     <p>GitHub will ask which repositories Hypomnema may use. You can change that later.</p>
-    <a className="button primary" href={`${brokerUrl}/login`} onClick={() => rememberPlace(returnTo)}>
+    {isNative ? <ConnectInBrowser onConnected={onConnected} /> : <a className="button primary" href={`${brokerUrl}/login`} onClick={() => rememberPlace(returnTo)}>
       Connect to GitHub
-    </a>
+    </a>}
   </>
 );
+
+/** Signs in with the person's own browser, where they may be signed in to GitHub already. */
+function ConnectInBrowser({ onConnected }: Pick<ConnectProps, "onConnected">) {
+  const [address, setAddress] = useState<string>();
+  const [isWaiting, setWaiting] = useState(false);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string>();
+  const connected = useRef(onConnected);
+  connected.current = onConnected;
+  useEffect(() => {
+    void beginSignIn(brokerUrl).then(setAddress);
+    const onSignedIn = ({ detail }: CustomEventInit<string>) => (detail ? setError(detail) : connected.current());
+    window.addEventListener(SIGNED_IN, onSignedIn);
+    return () => window.removeEventListener(SIGNED_IN, onSignedIn);
+  }, []);
+  const usePasted = () => {
+    setError(undefined);
+    finishSignIn(brokerUrl, code.trim()).catch((error) => setError(errorText(error)));
+  };
+  return (
+    <>
+      <a className="button primary" href={address} onClick={() => setWaiting(true)}>
+        Connect to GitHub
+      </a>
+      {isWaiting && (
+        <>
+          <p role="status">Sign in with the browser that has opened. It brings you back here.</p>
+          <details>
+            <summary>It did not bring me back</summary>
+            <label>
+              Paste a code
+              <input
+                value={code}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => setCode(event.target.value)}
+                onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), usePasted())}
+              />
+            </label>
+            <button type="button" disabled={!code.trim()} onClick={usePasted}>
+              Use this code
+            </button>
+          </details>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
 
 export function takeReturnAddress(): { address: string; dialog: GitHubDialogKind } | null {
   const saved = sessionStorage.getItem(RETURN_TO);

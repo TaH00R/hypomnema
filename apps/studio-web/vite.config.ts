@@ -9,6 +9,9 @@ import { PLAYERS } from "../../packages/renderer/src/video.ts";
 const brokerUrl = (command: string) =>
   process.env["BROKER_URL"] ?? (command === "serve" ? "http://localhost:8787" : "");
 
+/** Set for the desktop and mobile apps (D29). */
+const isNative = process.env["NATIVE"] === "1";
+
 /** A meta tag, because GitHub Pages cannot send headers. */
 const policy = (broker: string) => [
   "default-src 'none'",
@@ -20,7 +23,7 @@ const policy = (broker: string) => [
   "media-src 'self' data: blob:",
   `frame-src 'self' ${PLAYERS}`,
   // `data:` covers small fonts that the build inlines; "Save as web page" reads them.
-  `connect-src 'self' data: ${broker === "." ? "" : `${broker} ${broker.replace(/^http/, "ws")}`}`.trim(),
+  `connect-src 'self' data: ${broker === "." ? "" : `${broker} ${broker.replace(/^http/, "ws")}`}${isNative ? " ipc: http://ipc.localhost" : ""}`.trim(),
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ");
@@ -42,6 +45,6 @@ export default defineConfig(({ command }) => {
   const broker = brokerUrl(command);
   return {
     plugins: [react(), securityPolicy(broker)],
-    define: { __BROKER_URL__: JSON.stringify(broker) },
+    define: { __BROKER_URL__: JSON.stringify(broker), __NATIVE__: JSON.stringify(isNative) },
   };
 });

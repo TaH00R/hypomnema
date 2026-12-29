@@ -2,6 +2,7 @@ import { parsePage } from "@hypomnema/core";
 import { PageView } from "@hypomnema/renderer";
 import { useEffect, useState } from "react";
 import { errorText } from "./autosave";
+import { ask } from "./ask";
 import { Dialog } from "./dialogs";
 import { loadImages, type ImagePlace } from "./images";
 import {
@@ -144,10 +145,9 @@ export function DeletedDialog({ workspace, onRestored, onClose }: DeletedProps) 
         <button
           type="button"
           className="danger"
-          onClick={() => {
-            const question =
-              "Erase all earlier versions and deleted pages of this workspace? Your pages stay. This cannot be undone.";
-            if (!confirm(question)) return;
+          onClick={async () => {
+            const text = "This erases all earlier versions and deleted pages of this workspace. Your pages stay. It cannot be undone.";
+            if (!(await ask("Erase history?", text, "Erase"))) return;
             setChosen(undefined);
             void clearHistory(workspace).then(() => (reload(), readStorage()));
           }}

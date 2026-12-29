@@ -101,6 +101,8 @@ preferred technology fails its check, change it now.
       undo takes back only one's own words; unknown blocks stay as they are; others are refused; runs against the real service.
 - [ ] **P1.17 Online for free** (D28). The studio and the GitHub service at one Cloudflare address. *Check:* two people
       sign in there with real accounts, save, and edit one page together. (Works locally in Cloudflare's own runtime.)
+- [ ] **P1.18 Apps** (D29). Desktop and Android with the features of the website, released on GitHub. *Check:* in the real
+      app, sign in through the browser, open a repository, edit together, save a file, restart; installers for all systems.
 - [x] **P1.5 Backup.** Export and import a whole project as a file. *Check:* export → import gives equal content.
 - [ ] **P1.6 Revisions and recovery.** Checkpoints, restore, storage-full handling, migrations. *Check:* kill the app
       mid-edit and recover; a full disk gives a clear message and loses nothing; a v0 fixture migrates.

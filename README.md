@@ -48,24 +48,25 @@ pnpm test
 change. If core output changes on purpose, run `UPDATE_GOLDEN=1 cargo test -p hypomnema-wasm` and review the diff
 of the JSON files in `tests/parity`.
 
-### Native app
+### Desktop and Android apps
 
-Needs the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). Build the web studio first, because the
-app contains a copy of it:
-
-```sh
-pnpm --filter @hypomnema/studio-web build
-cd apps/studio-native/src-tauri
-cargo run                    # open the desktop app
-cargo run --example smoke    # check that a page survives a restart
-```
-
-Android, from `apps/studio-native` with `ANDROID_HOME` and `NDK_HOME` set:
+Downloads are under [Releases](https://github.com/TaH00R/hypomnema/releases). To build them, get the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) and run `pnpm build:wasm` first. `HYPOMNEMA_SERVICE` is the
+address of the GitHub service; without it an app has no GitHub features. From `apps/studio-native`:
 
 ```sh
-pnpm tauri android init --skip-targets-install
+export HYPOMNEMA_SERVICE=http://localhost:8787
+pnpm build:web && (cd src-tauri && cargo run)                      # open the desktop app
+(cd src-tauri && cargo test --lib && cargo run --example smoke)    # check that a page survives a restart
+pnpm tauri build                                                   # make installers
+
+export ANDROID_HOME=… NDK_HOME=…
+sh prepare-android.sh
 pnpm tauri android build --debug --apk --target aarch64
 ```
+
+To release, raise the version in `src-tauri/tauri.conf.json`, commit, and push a tag such as `v0.1.0`. GitHub builds
+everything into a draft release. Deploy the GitHub service first if it has changed.
 
 ### GitHub service
 
