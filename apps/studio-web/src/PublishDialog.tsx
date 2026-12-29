@@ -65,7 +65,7 @@ export function PublishDialog({ workspace, plan, files, styles, onClose }: Props
     if (step.at !== "review") return true;
     const { link, site } = step;
     try {
-      const { pages } = await publishSite(link, site.head, website);
+      const { pages } = await publishSite(link, site, website);
       setNote(undefined);
       setStep({ at: "done", link, pages, text: "Your website is published." });
     } catch (error) {
@@ -179,7 +179,7 @@ async function compare(plan: SitePlan, website: Files, site: Site): Promise<Chan
   const old = new Map(site.files.map(({ path, id }) => [path, id]));
   const same = new Set<string>();
   for (const [path, text] of Object.entries(website)) {
-    if (old.get(path) === (await gitId(text))) same.add(path);
+    if (old.get(path) === (await gitId(path, text))) same.add(path);
   }
   const pages = listPages(plan).map(({ url, title }) => {
     const path = url ? `${url}/${INDEX}` : INDEX;

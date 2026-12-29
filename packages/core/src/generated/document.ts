@@ -72,6 +72,10 @@ home: SiteEntry | null,
  */
 entries: Array<SiteEntry>, 
 /**
+ * The folder that image blocks name files in.
+ */
+assets: string, 
+/**
  * Reasons why the website cannot be built yet.
  */
 problems: Array<string>, };

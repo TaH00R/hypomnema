@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::{Block, PAGE_SCHEMA_VERSION, Page, Status, Visibility};
+use crate::{Block, PAGE_SCHEMA_VERSION, Page, Status, Visibility, is_safe_path};
 
 #[cfg_attr(test, derive(ts_rs::TS), ts(export, export_to = "schema.ts"))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -145,7 +145,7 @@ pub fn validate_page(page: &Page) -> Vec<Issue> {
 fn supported_version(kind: &str) -> Option<u32> {
     match kind {
         "paragraph" | "heading" | "equation" | "list" | "code" | "table" | "quote" | "callout"
-        | "divider" => Some(1),
+        | "divider" | "image" => Some(1),
         _ => None,
     }
 }
@@ -207,6 +207,21 @@ fn validate_content(block: &Block, push: &mut impl FnMut(Severity, IssueKind)) {
             require("code", "text", data["code"].is_string());
             let language = data.get("language");
             require("language", "text", language.is_none_or(|l| l.is_string()));
+        }
+        "image" => {
+            let file = data["file"].as_str().is_some_and(is_image_file);
+            require("file", "an image in the assets folder", file);
+            require("alt", "text", data["alt"].is_string());
+            let caption = data.get("caption");
+            require("caption", "text", caption.is_none_or(|c| c.is_string()));
+            let size = data.get("size");
+            let known = |s: &serde_json::Value| s == "small" || s == "medium";
+            require("size", "small or medium", size.is_none_or(known));
+            for field in ["width", "height"] {
+                let size = data.get(field);
+                let valid = size.is_none_or(|s| s.as_u64().is_some_and(|s| s > 0));
+                require(field, "a whole number above 0", valid);
+            }
         }
         "list" => validate_list(data, push),
         "table" => validate_table(data, push),
@@ -277,6 +292,13 @@ fn validate_table(table: &Value, push: &mut impl FnMut(Severity, IssueKind)) {
     for cell in rows.into_iter().flatten() {
         validate_text(cell, push);
     }
+}
+
+/// A path below the assets folder, of a kind that browsers show as a picture.
+pub fn is_image_file(path: &str) -> bool {
+    let kinds = ["png", "jpg", "jpeg", "gif", "webp", "svg"];
+    let kind = path.rsplit_once('.').map(|(_, kind)| kind.to_lowercase());
+    is_safe_path(path) && kind.is_some_and(|kind| kinds.contains(&kind.as_str()))
 }
 
 /// Where a link may lead: the web, an e-mail address, or `page:` and the ID of a page in the

@@ -103,11 +103,20 @@ impl GitHub {
             ),
             file(NO_JEKYLL, ""),
         ];
-        tree.extend(website.files.iter().map(|f| file(&f.path, &f.content)));
+        let stored = |path: &str, id: &str| json!({ "path": path, "mode": "100644", "type": "blob", "sha": id });
+        for f in &website.files {
+            if f.base64 {
+                // A tree takes only text directly.
+                let blob = json!({ "content": f.content, "encoding": "base64" });
+                let blob = id(&post("git/blobs", blob).await?)?;
+                tree.push(stored(&f.path, &blob));
+            } else {
+                tree.push(file(&f.path, &f.content));
+            }
+        }
+        tree.extend(website.kept.iter().map(|f| stored(&f.path, &f.id)));
         if let Some(domain) = now.files.iter().find(|file| file.path == DOMAIN) {
-            tree.push(
-                json!({ "path": DOMAIN, "mode": "100644", "type": "blob", "sha": domain.id }),
-            );
+            tree.push(stored(DOMAIN, &domain.id));
         }
         let tree = id(&post("git/trees", json!({ "tree": tree })).await?)?;
         let parents: Vec<_> = now.head.iter().collect();

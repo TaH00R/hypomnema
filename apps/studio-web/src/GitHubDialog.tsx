@@ -13,6 +13,7 @@ import {
   brokerUrl,
   commit,
   GitHubError,
+  toCommits,
   isInside,
   listRepositories,
   listTree,
@@ -24,7 +25,7 @@ import {
   type Repository,
 } from "./github";
 import { applyRemote, createWorkspace, editWorkspace, getLink, openRemote, readFiles, setLink } from "./store";
-import { diff, merge, type Merge } from "./sync";
+import { applyChanges, diff, merge, type Merge } from "./sync";
 
 type Step =
   | { at: "loading" }
@@ -90,7 +91,7 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
     if (head !== link.head) {
       const remote = await readRemote(link, head, link.base);
       const lost = remote.skipped.find((path) => path in link.base);
-      if (lost) throw new Error(`${lost} on GitHub is no longer a text file. Fix it there first`);
+      if (lost) throw new Error(`${lost} on GitHub can no longer be read. Fix it there first`);
       const merged = merge(link.base, mine, remote.base);
       if (merged.incoming.length > 0 || merged.conflicts.length > 0) {
         setTheirs([]);
@@ -180,14 +181,13 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
       }
       case "review": {
         if (!workspace) return true;
-        const { link, mine, changes } = step;
-        const files = changes.flatMap(({ path, source }) =>
-          source === null ? [] : [{ path, content: source }],
-        );
-        const deletions = changes.filter(({ source }) => source === null).map(({ path }) => path);
+        let { link } = step;
         try {
-          const { head } = await commit(link, link.head, message, files, deletions);
-          await setLink(workspace, { ...link, head, base: mine });
+          for (const changes of toCommits(step.changes)) {
+            const { head } = await commit(link, link.head, message, changes);
+            link = { ...link, head, base: applyChanges(link.base, changes) };
+            await setLink(workspace, link);
+          }
         } catch (error) {
           if (!(error instanceof GitHubError) || error.code !== "stale") throw error;
           setNote("Someone saved to GitHub in the meantime. Nothing was overwritten.");

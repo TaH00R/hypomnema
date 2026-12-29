@@ -1,4 +1,6 @@
-import { CONFIG_FILE, loadProject, type Files, type Folders } from "@hypomnema/core";
+import { CONFIG_FILE, isBinary, loadProject, type Change, type Files, type Folders } from "@hypomnema/core";
+
+import { toBytes } from "./bytes";
 
 // The browser never sees a GitHub token; the broker in `services/github-auth` holds it (D13).
 
@@ -19,7 +21,7 @@ export interface Link {
   head: string;
   /** Files at `head` that are part of the project. */
   base: Files;
-  /** Other files in the project's folders, such as images. They are left alone. */
+  /** Other files in the project's folders, such as videos. They are left alone. */
   skipped: string[];
 }
 
@@ -87,9 +89,9 @@ export async function listTree(place: Place, head: string): Promise<Entry[]> {
   return files;
 }
 
-/** Git's own ID for a file with this text. */
-export async function gitId(text: string): Promise<string> {
-  const content = new TextEncoder().encode(text);
+/** Git's own ID for a file. */
+export async function gitId(path: string, source: string): Promise<string> {
+  const content = toBytes(path, source);
   const header = new TextEncoder().encode(`blob ${content.length}\0`);
   const all = new Uint8Array(header.length + content.length);
   all.set(header);
@@ -99,18 +101,25 @@ export async function gitId(text: string): Promise<string> {
 }
 
 const MAX_FILE = 1024 * 1024;
+const MAX_PICTURE = 20 * MAX_FILE;
+const PICTURES_AT_ONCE = 6;
 const MAX_BATCH = 2 * MAX_FILE;
 const MAX_BATCH_FILES = 50;
 
-/** Reads `entries`; leaves out those that are not text or did not arrive exactly. */
-async function readTexts(place: Place, entries: Entry[], known: Files): Promise<Files> {
+/** Reads `entries`; leaves out those that are neither text nor pictures, or did not arrive exactly. */
+async function readEntries(place: Place, entries: Entry[], known: Files): Promise<Files> {
   const files: Files = {};
   const batches: Entry[][] = [];
+  const pictures: Entry[] = [];
   let size = Infinity;
   for (const entry of entries) {
     const text = known[entry.path];
-    if (text !== undefined && (await gitId(text)) === entry.id) {
+    if (text !== undefined && (await gitId(entry.path, text)) === entry.id) {
       files[entry.path] = text;
+      continue;
+    }
+    if (isBinary(entry.path)) {
+      if (entry.size <= MAX_PICTURE) pictures.push(entry);
       continue;
     }
     if (entry.size > MAX_FILE) continue;
@@ -127,9 +136,17 @@ async function readTexts(place: Place, entries: Entry[], known: Files): Promise<
     });
     for (const [i, { path, id }] of batch.entries()) {
       const text = texts[i];
-      if (typeof text === "string" && (await gitId(text)) === id) files[path] = text;
+      if (typeof text === "string" && (await gitId(path, text)) === id) files[path] = text;
     }
   }
+  const readPictures = async () => {
+    for (let entry = pictures.pop(); entry; entry = pictures.pop()) {
+      const { path, id } = entry;
+      const { content } = await call<{ content: string }>(`${at(place)}/blob?id=${id}`);
+      if ((await gitId(path, content)) === id) files[path] = content;
+    }
+  };
+  await Promise.all(Array.from({ length: PICTURES_AT_ONCE }, readPictures));
   return files;
 }
 
@@ -140,14 +157,14 @@ export const isInside = (folders: Folders, path: string) =>
 export async function readRemote(place: Place, head: string, known: Files = {}): Promise<Remote> {
   const tree = await listTree(place, head);
   const configEntry = tree.filter(({ path }) => path === CONFIG_FILE);
-  const config = await readTexts(place, configEntry, known);
+  const config = await readEntries(place, configEntry, known);
   if (!(CONFIG_FILE in config)) {
     throw new Error("this repository does not hold a HYPOMNEMA project");
   }
   // Rust checks the folders, so a repository cannot make us read or write anywhere else.
   const { layout } = loadProject(config);
   const entries = tree.filter(({ path }) => isInside(layout, path));
-  const base = { ...config, ...(await readTexts(place, entries, known)) };
+  const base = { ...config, ...(await readEntries(place, entries, known)) };
   const skipped = entries.map(({ path }) => path).filter((path) => !(path in base));
   return { head, base, skipped };
 }
@@ -156,16 +173,44 @@ export const commit = (
   place: Place,
   expectedHead: string,
   message: string,
-  files: { path: string; content: string }[],
-  deletions: string[],
+  changes: Change[],
 ) =>
   call<{ head: string }>(`${at(place)}/commits`, {
     branch: place.branch,
     expectedHead,
     message,
-    files,
-    deletions,
+    files: changes.flatMap(({ path, source }) => (source === null ? [] : [toFile(path, source)])),
+    deletions: changes.filter(({ source }) => source === null).map(({ path }) => path),
   });
+
+const toFile = (path: string, content: string) => ({
+  path,
+  content,
+  ...(isBinary(path) && { base64: true }),
+});
+
+const MAX_COMMIT = 10 * 1024 * 1024;
+const MAX_COMMIT_FILES = 400;
+
+/** Splits changes that are too large for one commit. Pictures come before the pages with them. */
+export function toCommits(changes: Change[]): Change[][] {
+  const [pictures, others] = [true, false].map((wanted) =>
+    changes.filter(({ path }) => /\.(svg|png|jpe?g|gif|webp)$/i.test(path) === wanted),
+  );
+  const commits: Change[][] = [[]];
+  let size = 0;
+  for (const change of [...pictures!, ...others!]) {
+    const length = change.source?.length ?? 0;
+    const last = commits.at(-1)!;
+    if (last.length > 0 && (size + length > MAX_COMMIT || last.length === MAX_COMMIT_FILES)) {
+      commits.push([]);
+      size = 0;
+    }
+    commits.at(-1)!.push(change);
+    size += length;
+  }
+  return commits;
+}
 
 /** `unknown`: the author has to look at the setting on GitHub. */
 export type Pages = { state: "on"; url: string } | { state: "off" | "unknown" };
@@ -182,9 +227,16 @@ type Repo = Omit<Place, "branch">;
 
 export const readSite = (place: Repo) => call<Site>(`${at(place)}/site`);
 
-/** Makes `website` public in place of the one at `expectedHead`. */
-export const publishSite = (place: Repo, expectedHead: string | null, website: Files) =>
-  call<{ head: string; pages: Pages }>(`${at(place)}/site`, {
-    expectedHead,
-    files: Object.entries(website).map(([path, content]) => ({ path, content })),
-  });
+/** Makes `website` public in place of `site`. */
+export async function publishSite(place: Repo, site: Site, website: Files) {
+  const old = new Map(site.files.map(({ path, id }) => [path, id]));
+  const files = [];
+  const kept = [];
+  for (const [path, content] of Object.entries(website)) {
+    const id = isBinary(path) && (await gitId(path, content));
+    if (id && old.get(path) === id) kept.push({ path, id });
+    else files.push(toFile(path, content));
+  }
+  const body = { expectedHead: site.head, files, kept };
+  return call<{ head: string; pages: Pages }>(`${at(place)}/site`, body);
+}

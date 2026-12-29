@@ -235,6 +235,19 @@ fn malformed_lists_tables_and_boxes_are_reported() {
         ("callout", json!({"kind": "shout", "text": text}), "kind"),
         ("code", json!({"language": "c"}), "code"),
         ("quote", json!({}), "text"),
+        ("image", json!({"file": "../x.png", "alt": ""}), "file"),
+        ("image", json!({"file": "x.html", "alt": ""}), "file"),
+        ("image", json!({"file": "x.png"}), "alt"),
+        (
+            "image",
+            json!({"file": "x.png", "alt": "", "size": "huge"}),
+            "size",
+        ),
+        (
+            "image",
+            json!({"file": "x.png", "alt": "", "width": 0}),
+            "width",
+        ),
     ] {
         let page = page_with_blocks(json!([{"id": "b", "type": kind, "version": 1, "data": data}]));
         let kinds = issue_kinds(&page);

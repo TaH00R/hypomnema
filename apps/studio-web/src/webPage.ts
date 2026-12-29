@@ -1,13 +1,16 @@
 import type { Page } from "@hypomnema/core";
+import type { FindImage } from "@hypomnema/renderer";
 import pageCss from "@hypomnema/renderer/page.css?inline";
 import katexCss from "katex/dist/katex.min.css?inline";
+import { toBase64 } from "./bytes";
 
-/** Builds one HTML file that works offline, with its fonts inside. */
-export async function buildWebPage(page: Page): Promise<string> {
+/** Builds one HTML file that works offline, with its fonts and pictures inside. */
+export async function buildWebPage(page: Page, findImage: FindImage): Promise<string> {
   // Loaded on demand: writing does not need React's HTML renderer.
   const { renderDocument } = await import("@hypomnema/renderer/document");
-  const html = renderDocument(page, pageCss);
-  return html.includes('class="katex') ? renderDocument(page, pageCss + (await mathCss())) : html;
+  const html = renderDocument(page, pageCss, findImage);
+  if (!html.includes('class="katex')) return html;
+  return renderDocument(page, pageCss + (await mathCss()), findImage);
 }
 
 let cached: Promise<string> | undefined;
@@ -37,7 +40,5 @@ export async function fontData(url: string): Promise<string> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`could not load a font (${response.status})`);
   const bytes = new Uint8Array(await response.arrayBuffer());
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return `data:font/woff2;base64,${btoa(binary)}`;
+  return `data:font/woff2;base64,${toBase64(bytes)}`;
 }

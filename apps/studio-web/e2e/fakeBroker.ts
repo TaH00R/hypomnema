@@ -4,8 +4,17 @@ import { createHash } from "node:crypto";
 type Files = Record<string, string>;
 
 /** Git's ID for a file. */
-const idOf = (text: string) =>
-  createHash("sha1").update(`blob ${Buffer.byteLength(text)}\0${text}`).digest("hex");
+const isPicture = (path: string) => /\.(png|jpe?g|gif|webp)$/i.test(path);
+/** Pictures are kept as Base64, like in the studio. */
+const bytesOf = (path: string, text: string) => Buffer.from(text, isPicture(path) ? "base64" : "utf8");
+const idOf = (path: string, text: string) => {
+  const bytes = bytesOf(path, text);
+  return createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+};
+const received = ({ path, content, base64 = false }: any) => {
+  if (base64 !== isPicture(path)) throw new Error(`${path} was sent in the wrong way`);
+  return [path, content] as const;
+};
 
 /** Stands in for `services/github-auth` and GitHub, with one branch in one repository. */
 export class FakeBroker {
@@ -23,6 +32,8 @@ export class FakeBroker {
   others: string[] = [];
   /** The published website, one entry for each time. */
   sites: Files[] = [];
+  /** Files that the last website did not send again. */
+  kept = 0;
   /** `unknown`: the app may not change the setting. */
   pages: { state: string; url?: string } = { state: "off" };
 
@@ -73,27 +84,40 @@ export class FakeBroker {
         return [200, { head: this.head, private: this.isPrivate }];
       case `${base}/tree`: {
         const { files } = this.commits[parseInt(url.searchParams.get("commit")!, 16) - 1]!;
-        const list = Object.entries(files).map(([path, text]) => ({ path, id: idOf(text), size: Buffer.byteLength(text) }));
+        const list = Object.entries(files).map(([path, text]) => ({ path, id: idOf(path, text), size: bytesOf(path, text).length }));
         return [200, { truncated: false, files: list }];
       }
       case `${base}/files`: {
-        const all = new Map(this.commits.flatMap(({ files }) => Object.values(files).map((text) => [idOf(text), text])));
+        const all = new Map(this.commits.flatMap(({ files }) => Object.entries(files).map(([path, text]) => [idOf(path, text), text])));
         this.blobsRead += body.blobs.length;
         // A file with a zero byte is not text.
         const read = (id: string) => (all.get(id)!.includes("\0") ? null : all.get(id));
         return [200, { texts: body.blobs.map(read) }];
       }
+      case `${base}/blob`: {
+        const id = url.searchParams.get("id");
+        const all = this.commits.flatMap(({ files }) => Object.entries(files));
+        const [path, text] = all.find((file) => idOf(...file) === id)!;
+        this.blobsRead += 1;
+        return [200, { content: bytesOf(path, text).toString("base64") }];
+      }
       case `${base}/site`: {
         const head = this.sites.length ? this.sites.length.toString(16).padStart(40, "f") : null;
         if (!body) {
-          const files = Object.entries(this.sites.at(-1) ?? {}).map(([path, text]) => ({ path, id: idOf(text), size: 1 }));
+          const files = Object.entries(this.sites.at(-1) ?? {}).map(([path, text]) => ({ path, id: idOf(path, text), size: 1 }));
           return [200, { head, private: this.isPrivate, files, pages: this.pages }];
         }
         this.beforeCommit?.();
         this.beforeCommit = undefined;
         const now = this.sites.length ? this.sites.length.toString(16).padStart(40, "f") : null;
         if (body.expectedHead !== now) return [409, { code: "stale", message: "the branch has changed" }];
-        this.sites.push(Object.fromEntries(body.files.map((f: any) => [f.path, f.content])));
+        const old = this.sites.at(-1) ?? {};
+        const kept = body.kept.map(({ path, id }: any) => {
+          if (idOf(path, old[path]!) !== id) throw new Error(`${path} is not on the website`);
+          return [path, old[path]];
+        });
+        this.kept = kept.length;
+        this.sites.push(Object.fromEntries([...body.files.map(received), ...kept]));
         if (this.pages.state === "off") this.pages = { state: "on", url: "https://ada.github.io/notes/" };
         return [200, { head, pages: this.pages }];
       }
@@ -104,7 +128,7 @@ export class FakeBroker {
           return [409, { code: "stale", message: "the branch has changed", currentHead: this.head }];
         }
         const files = { ...this.files };
-        for (const { path, content } of body.files) files[path] = content;
+        Object.assign(files, Object.fromEntries(body.files.map(received)));
         for (const path of body.deletions) delete files[path];
         this.commits.push({ message: body.message, files });
         this.touched.push([...body.files.map((f: any) => f.path), ...body.deletions].sort());

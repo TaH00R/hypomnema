@@ -1,6 +1,6 @@
 import { planSite, type Edit, type Files, type Item, type Project, type SitePlan } from "@hypomnema/core";
 import { listPages, renderSite, renderSitePage, type Styles } from "@hypomnema/renderer/site";
-import { strToU8, zipSync } from "fflate";
+import { pack } from "./backup";
 import { Download, Monitor, Send, Smartphone } from "lucide-react";
 import {
   startTransition,
@@ -101,10 +101,7 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
     if (!built) return;
     const { plan, files, styles } = built;
     const all = renderSite(plan, files, styles, true);
-    const zip = zipSync(
-      Object.fromEntries(Object.entries(all).map(([path, text]) => [path, strToU8(text)])),
-    );
-    download("website.zip", "application/zip", zip);
+    download("website.zip", "application/zip", pack(all));
   };
 
   return (

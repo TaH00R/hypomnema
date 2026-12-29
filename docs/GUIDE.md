@@ -18,12 +18,16 @@ there while you type. The course in these pictures is an example, and GitHub is 
 2. Type. In an empty line, type `/` to insert something: a heading, list, checklist, table, code, equation, quote,
    divider, or a box such as a definition, theorem, proof, example, note, tip or warning.
 3. For a formula inside a sentence, type it between dollar signs: `$x^2$`.
-4. To link to a website or another lesson, select some text and press **Ctrl+K**.
-5. **Preview** shows the page as readers will see it.
+4. To add a picture, choose **Picture** in the same menu, paste it, or drop it onto the page. Then describe it for
+   people who cannot see it. Photos lose hidden details such as the place where they were taken.
+5. To link to a website or another lesson, select some text and press **Ctrl+K**.
+6. **Preview** shows the page as readers will see it.
 
 | Writing | Preview |
 | --- | --- |
 | ![The editor](guide/editor.png) | ![The preview](guide/preview.png) |
+
+![A lesson with a picture](guide/pictures.png)
 
 The **⋯** beside a page or chapter renames, moves or deletes it.
 

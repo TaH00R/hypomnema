@@ -196,6 +196,10 @@ input.title { width: 100%; padding: 0; border: 0; border-radius: 0; background: 
 .fields :focus-visible { outline-offset: -2px; }
 .fields textarea { flex: 3 1 14rem; field-sizing: content; resize: none; font-family: ui-monospace, monospace; }
 .fields input { flex: 1 1 8rem; min-width: 0; }
+.image { padding: 0; overflow: hidden; }
+.image .hyp-image { margin: 0; padding: 0.75rem; }
+.image .error { margin: 0; }
+.fields select { align-self: center; }
 .opaque { border-style: dashed; font-size: 0.9375rem; }
 .opaque p { margin: 0; color: var(--muted); }
 

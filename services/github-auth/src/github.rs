@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use base64::{Engine, engine::general_purpose::STANDARD};
 use reqwest::{Client, RequestBuilder, StatusCode, redirect};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -53,7 +52,8 @@ impl GitHub {
     pub fn new() -> Self {
         let client = Client::builder()
             .user_agent("hypomnema-github-auth")
-            .timeout(Duration::from_secs(20))
+            // Pictures take a while on a slow connection.
+            .timeout(Duration::from_secs(60))
             // A redirect could carry credentials to another host.
             .redirect(redirect::Policy::none())
             .build()
@@ -257,6 +257,25 @@ impl GitHub {
         Ok((0..ids.len()).map(text).collect())
     }
 
+    /// Any file by ID, as Base64.
+    pub async fn blob(
+        &self,
+        config: &Config,
+        token: &str,
+        owner: &str,
+        name: &str,
+        id: &str,
+    ) -> Result<String, Error> {
+        let base = &config.github_api_url;
+        let url = format!("{base}/repos/{owner}/{name}/git/blobs/{id}");
+        let reply = send(self.client.get(url).bearer_auth(token)).await?;
+        let content = reply["content"].as_str();
+        let content = content.filter(|_| reply["encoding"] == "base64");
+        let content = content.ok_or_else(|| Error::github("GitHub sent an unexpected reply"))?;
+        // GitHub breaks it into lines.
+        Ok(content.split_whitespace().collect())
+    }
+
     /// Adds one commit, only if the branch still points to `commit.expected_head`. GitHub
     /// checks and moves the branch in a single step, so no one else's work can be lost.
     pub async fn commit(
@@ -273,7 +292,7 @@ impl GitHub {
         let additions: Vec<Value> = commit
             .files
             .iter()
-            .map(|file| json!({ "path": file.path, "contents": STANDARD.encode(&file.content) }))
+            .map(|file| json!({ "path": file.path, "contents": file.to_base64() }))
             .collect();
         let delete = |path: &String| json!({ "path": path });
         let deletions: Vec<Value> = commit.deletions.iter().map(delete).collect();

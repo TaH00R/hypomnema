@@ -140,6 +140,7 @@ async function store(tx: Write, workspace: string, changes: Change[], keepAll = 
 }
 
 function describe(path: string, source: string): { page: string; title: string } {
+  if (!path.endsWith(".page.json")) return { page: path, title: path };
   try {
     const { id, title } = parsePage(source);
     return { page: id, title };
@@ -317,6 +318,24 @@ export const editWorkspace = (workspace: string, edit: Edit) =>
   write(async (tx) => {
     const files = toFiles(await tx.objectStore("files").getAll(inside(workspace)));
     await store(tx, workspace, editProject(files, edit));
+  });
+
+/** Stores a picture under a free name in `folder`, and returns that name. */
+export const addImage = (workspace: string, folder: string, name: string, source: string) =>
+  write(async (tx) => {
+    const taken = new Set<string>();
+    for (const file of await tx.objectStore("files").getAllKeys(inside(workspace))) {
+      taken.add(file[1].toLowerCase());
+    }
+    const link = (await tx.objectStore("workspaces").get(workspace))?.link;
+    for (const path of link?.skipped ?? []) taken.add(path.toLowerCase());
+    const dot = name.lastIndexOf(".");
+    let free = name;
+    for (let i = 2; taken.has(`${folder}/${free}`.toLowerCase()); i++) {
+      free = `${name.slice(0, dot)}-${i}${name.slice(dot)}`;
+    }
+    await store(tx, workspace, [{ path: `${folder}/${free}`, source }]);
+    return free;
   });
 
 /** Saves an existing file if `expected` is still its revision; returns the new revision. */

@@ -1,13 +1,14 @@
-import { CONFIG_FILE, loadProject, type Files } from "@hypomnema/core";
-import { strToU8, unzipSync, zipSync } from "fflate";
+import { CONFIG_FILE, isBinary, loadProject, type Files } from "@hypomnema/core";
+import { unzipSync, zipSync } from "fflate";
+import { toBase64, toBytes } from "./bytes";
 import { isInside } from "./github";
 
 const MAX_FILES = 20_000;
 const MAX_BYTES = 200 * 1024 * 1024;
 
-/** A ZIP with the workspace's files in their folders, exactly as they are stored. */
-export const packBackup = (files: Files) =>
-  zipSync(Object.fromEntries(Object.entries(files).map(([path, text]) => [path, strToU8(text)])));
+/** A ZIP with all files in their folders. */
+export const pack = (files: Files) =>
+  zipSync(Object.fromEntries(Object.entries(files).map(([path, source]) => [path, toBytes(path, source)])));
 
 /** Reads a backup. `ignored` lists what is not part of a workspace, such as system files. */
 export function unpackBackup(zip: Uint8Array): { files: Files; ignored: string[] } {
@@ -27,6 +28,7 @@ export function unpackBackup(zip: Uint8Array): { files: Files; ignored: string[]
     throw new Error("this is not a backup, or it is damaged");
   }
   const read = (path: string) => {
+    if (isBinary(path)) return toBase64(entries[path]!);
     try {
       return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(entries[path]);
     } catch {

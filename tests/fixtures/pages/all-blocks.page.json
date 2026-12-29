@@ -260,6 +260,19 @@
       "id": "b_e",
       "type": "paragraph",
       "version": 1
+    },
+    {
+      "data": {
+        "alt": "A map",
+        "caption": "The way",
+        "file": "map.png",
+        "height": 20,
+        "size": "small",
+        "width": 40
+      },
+      "id": "b_image",
+      "type": "image",
+      "version": 1
     }
   ],
   "id": "p_all",

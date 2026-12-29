@@ -1,6 +1,7 @@
 import type { Block, JsonValue, Page } from "@hypomnema/core";
 import { Fragment, type ReactNode } from "react";
 import { renderEquation } from "./equation";
+import type { FindImage } from "./images";
 import { isValidLink } from "./links";
 
 // Preview and published pages both come from here, so nothing in this file may depend on
@@ -15,15 +16,22 @@ interface Props {
   titled?: boolean;
   /** Without it, links to other pages are shown as plain text. */
   findPage?: FindPage;
+  /** Without it, the descriptions of pictures are shown instead. */
+  findImage?: FindImage;
 }
 
 /** A page as readers see it. */
-export function PageView({ page, titled = true, findPage = () => undefined }: Props) {
+export function PageView({
+  page,
+  titled = true,
+  findPage = () => undefined,
+  findImage = () => undefined,
+}: Props) {
   return (
     <article className="hyp-page">
       {titled && <h1>{page.title}</h1>}
       {page.blocks.map((block, index) => (
-        <BlockView key={index} block={block} findPage={findPage} />
+        <BlockView key={index} block={block} findPage={findPage} findImage={findImage} />
       ))}
     </article>
   );
@@ -34,12 +42,21 @@ type Fields = { [key: string]: JsonValue };
 const isObject = (value: JsonValue | undefined): value is Fields =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-function BlockView({ block, findPage }: { block: Block; findPage: FindPage }) {
+interface BlockProps {
+  block: Block;
+  findPage: FindPage;
+  findImage: FindImage;
+}
+
+function BlockView({ block, findPage, findImage }: BlockProps) {
   const { id, type, version } = block;
   const data = isObject(block.data) ? block.data : {};
   if (version === 1) {
     if (type === "equation" && typeof data["latex"] === "string") {
       return <Equation id={id} latex={data["latex"]} display={data["display"] !== false} />;
+    }
+    if (type === "image" && typeof data["file"] === "string") {
+      return <Picture id={id} data={data} src={findImage(data["file"])} />;
     }
     if (type === "divider") return <hr id={id} />;
     if (type === "code" && typeof data["code"] === "string") {
@@ -93,6 +110,22 @@ function BlockView({ block, findPage }: { block: Block; findPage: FindPage }) {
     <p id={id} className="hyp-unsupported">
       This part of the page (“{type}”) cannot be shown here.
     </p>
+  );
+}
+
+function Picture({ id, data, src }: { id: string; data: Fields; src: string | undefined }) {
+  const text = (field: string) => (typeof data[field] === "string" ? data[field] : "");
+  const pixels = (field: string) => (typeof data[field] === "number" ? data[field] : undefined);
+  const caption = text("caption").trim();
+  return (
+    <figure id={id} className="hyp-image" data-size={text("size") || undefined}>
+      {src ? (
+        <img src={src} alt={text("alt")} width={pixels("width")} height={pixels("height")} />
+      ) : (
+        <p className="hyp-unsupported">This picture is missing. {text("alt")}</p>
+      )}
+      {caption && <figcaption>{caption}</figcaption>}
+    </figure>
   );
 }
 

@@ -232,6 +232,20 @@ All are blocks of version 1; none changes an earlier one.
 - **A block with inner details we do not know is not opened for editing.** The editor rebuilds items and cells, so it
   could not keep them.
 
+### D21. Pictures (2026-12-29)
+- **An `image` block names a file inside the assets folder,** with a description, and optionally a caption, a size and
+  the picture's measurements. The folder itself is not in the block, so it can be moved.
+- **PNG, JPEG, GIF, WebP and SVG.** In the browser, picture files are stored as Base64 beside the text files, so
+  saving, comparing and merging treat both alike. The Rust core only sees their paths.
+- **Photos are written anew when added.** That removes hidden details such as the place where they were taken, and
+  limits them to 2400 pixels. Pictures that came with a repository or backup are never changed.
+- **SVG files with programs in them are refused** when added. Pages show SVG only through `<img>`, where browsers do
+  not run any.
+- **The website has only pictures that public pages show.** Unchanged ones are not sent again, because GitHub limits
+  how many new files it takes in a minute.
+- **A large save becomes several commits,** pictures first, so that no commit has a page without its picture.
+- **Pictures that no page uses any more stay in the folder.** A page's earlier versions may still need them.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

@@ -60,6 +60,14 @@ function dataToNode(type: unknown, data: Fields): JSONContent | undefined {
       const text = code ? [{ type: "text", text: code }] : [];
       return { type: "codeBlock", attrs: { language: language ?? "" }, content: text };
     }
+    case "image": {
+      const { file, alt, caption, size, width, height } = data;
+      if (!isText(file) || !isText(alt)) return undefined;
+      if (caption !== undefined && !isText(caption)) return undefined;
+      if (![undefined, "small", "medium"].includes(size as string | undefined)) return undefined;
+      const attrs = { file, alt, caption: caption ?? "", size: size ?? "", width, height };
+      return { type, attrs };
+    }
     case "divider":
       return { type: "horizontalRule" };
     case "list":
@@ -204,6 +212,7 @@ function nodeToTable(node: Node): Data {
 /** The type of a node in our format, and the fields the editor can change. */
 function nodeToData(node: Node): [type: string, data: Data | null] {
   const { kind, latex, display, label, level, title, language } = node.attrs;
+  const { file, alt, caption, size, width, height } = node.attrs;
   switch (node.type.name) {
     case "paragraph":
     case "quote":
@@ -216,6 +225,10 @@ function nodeToData(node: Node): [type: string, data: Data | null] {
       return ["equation", { latex, display, label: label || null }];
     case "codeBlock":
       return ["code", { code: node.textContent, language: language || null }];
+    case "image": {
+      const optional = { caption: caption || null, size: size || null };
+      return ["image", { file, alt, ...optional, width: width ?? null, height: height ?? null }];
+    }
     case "horizontalRule":
       return ["divider", {}];
     case "bulletList":

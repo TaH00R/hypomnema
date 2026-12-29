@@ -34,7 +34,8 @@ use crate::{
     site::Site,
 };
 
-const MAX_BODY: usize = 5 * 1024 * 1024;
+/// Enough for a lesson's worth of pictures at once.
+const MAX_BODY: usize = 30 * 1024 * 1024;
 
 struct App {
     config: Config,
@@ -78,6 +79,7 @@ async fn main() {
         .route("/api/repositories/{owner}/{name}/head", get(head))
         .route("/api/repositories/{owner}/{name}/tree", get(tree))
         .route("/api/repositories/{owner}/{name}/files", post(files))
+        .route("/api/repositories/{owner}/{name}/blob", get(blob))
         .route("/api/repositories/{owner}/{name}/commits", post(commit))
         .route(
             "/api/repositories/{owner}/{name}/site",
@@ -249,6 +251,24 @@ async fn files(
         .github
         .texts(&app.config, &token, &owner, &name, &wanted.blobs);
     Ok(Json(json!({ "texts": texts.await? })))
+}
+
+#[derive(Deserialize)]
+struct ById {
+    id: String,
+}
+
+async fn blob(
+    State(app): Shared,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+    Query(ById { id }): Query<ById>,
+) -> Result<Json<Value>, Error> {
+    let token = app.token(&headers)?;
+    check_repository(&owner, &name)?;
+    check_oid(&id)?;
+    let content = app.github.blob(&app.config, &token, &owner, &name, &id);
+    Ok(Json(json!({ "content": content.await? })))
 }
 
 async fn commit(

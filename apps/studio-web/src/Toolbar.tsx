@@ -1,4 +1,5 @@
 import { CALLOUTS, isValidLink } from "@hypomnema/renderer";
+import { NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import {
@@ -6,6 +7,7 @@ import {
   Code,
   CodeXml,
   Heading2,
+  Image,
   Italic,
   Lightbulb,
   Link,
@@ -36,15 +38,27 @@ interface Insert {
 }
 
 /** Adds a block of its own, and somewhere to keep typing if it would end the page. */
-function insertBlock(editor: Editor, block: { type: string; attrs?: Record<string, unknown> }) {
-  const { $to } = editor.state.selection;
+export function insertBlock(editor: Editor, block: { type: string; attrs?: Record<string, unknown> }) {
+  const { selection } = editor.state;
+  const { $to } = selection;
   const atEnd = $to.index(0) >= editor.state.doc.childCount - 1;
-  return editor.commands.insertContent(atEnd ? [block, { type: "paragraph" }] : block);
+  const content = atEnd ? [block, { type: "paragraph" }] : block;
+  // A selected picture or equation stays, and lists and tables hold only text: go after them.
+  const after = selection instanceof NodeSelection ? $to.pos : $to.depth > 1 ? $to.after(1) : null;
+  if (after !== null) return editor.commands.insertContentAt(after, content);
+  return editor.commands.insertContent(content);
 }
 
 const insertEquation = (editor: Editor) =>
   // No focus here: the new equation's own field takes it.
   void insertBlock(editor, { type: "equation" });
+
+function chooseImages(editor: Editor) {
+  const input = document.createElement("input");
+  Object.assign(input, { type: "file", accept: "image/*", multiple: true });
+  input.onchange = () => editor.storage.image.add?.([...(input.files ?? [])]);
+  input.click();
+}
 
 const box = (kind: keyof typeof CALLOUTS): Insert => ({
   name: CALLOUTS[kind],
@@ -91,6 +105,7 @@ const INSERTS: Insert[] = [
     words: "program python",
     run: (editor) => editor.chain().focus().setNode("codeBlock").run(),
   },
+  { name: "Picture", Icon: Image, words: "image photo drawing", run: chooseImages },
   { name: "Equation", Icon: Sigma, words: "math formula latex", run: insertEquation },
   {
     name: "Quote",

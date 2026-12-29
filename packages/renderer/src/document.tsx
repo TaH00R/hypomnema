@@ -1,5 +1,6 @@
 import type { Page } from "@hypomnema/core";
 import { renderToStaticMarkup } from "react-dom/server";
+import type { FindImage } from "./images";
 import { PageView } from "./PageView";
 
 /** No scripts and no network: everything the page needs is inside the file. */
@@ -9,7 +10,11 @@ const POLICY = "default-src 'none'; style-src 'unsafe-inline'; font-src data:; i
  * Renders a complete page that needs no JavaScript. Gives the same text in Node and in a
  * browser. `css` must be trusted; it is not escaped.
  */
-export function renderDocument(page: Page, css: string): string {
+export function renderDocument(
+  page: Page,
+  css: string,
+  findImage: FindImage = () => undefined,
+): string {
   return (
     "<!doctype html>\n" +
     renderToStaticMarkup(
@@ -23,7 +28,7 @@ export function renderDocument(page: Page, css: string): string {
         </head>
         <body>
           <main>
-            <PageView page={page} />
+            <PageView page={page} findImage={findImage} />
           </main>
         </body>
       </html>,

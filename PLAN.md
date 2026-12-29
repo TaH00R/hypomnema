@@ -86,9 +86,14 @@ preferred technology fails its check, change it now.
       *Code done; tick after a real publish from the studio.*
 - [x] **P1.11 Lists, code, tables, quotes, boxes and links** (moved up from Phase 2; D20). *Check:* every kind is
       unchanged by an edit elsewhere, works by keyboard and is accessible.
-- [ ] **P1.12 Images.** Files in the assets folder, saved to GitHub, backups and websites.
+- [x] **P1.12 Images** (D21). Files in the assets folder, saved to GitHub, backups and websites. *Check:* a picture
+      comes back byte for byte from GitHub, a backup and the website, and private pages' pictures are not published.
 - [ ] **P1.13 Import a repository.** Its notes become lessons with folders as chapters. *Check:* originals stay and
       unsupported parts are reported.
+- [ ] **P1.14 Simulations in lessons** (moved up from Phase 3). Add one from a few templates, edit its formulas, and
+      let readers move sliders, in the preview and on the website. *Check:* it is always bounded, runs no code from the
+      lesson, works by keyboard, and shows its results without JavaScript too.
+- [ ] **P1.15 Videos.** Links to video sites, loaded only after a click. No hosting (scope §10).
 - [x] **P1.5 Backup.** Export and import a whole project as a file. *Check:* export → import gives equal content.
 - [ ] **P1.6 Revisions and recovery.** Checkpoints, restore, storage-full handling, migrations. *Check:* kill the app
       mid-edit and recover; a full disk gives a clear message and loses nothing; a v0 fixture migrates.

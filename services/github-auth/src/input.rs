@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::Deserialize;
 
 use crate::{error::Error, site::OUR_SITE_FILES};
@@ -44,6 +45,27 @@ impl Blobs {
 pub struct File {
     pub path: String,
     pub content: String,
+    /// `content` is Base64, for files that are not text.
+    #[serde(default)]
+    pub base64: bool,
+}
+
+impl File {
+    /// For GitHub, which takes every file as Base64.
+    pub fn to_base64(&self) -> String {
+        match self.base64 {
+            true => self.content.clone(),
+            false => STANDARD.encode(&self.content),
+        }
+    }
+
+    fn check(&self) -> Result<(), Error> {
+        check_path(&self.path)?;
+        if self.base64 && STANDARD.decode(&self.content).is_err() {
+            return Err(Error::invalid(format!("{:?} is not Base64", self.path)));
+        }
+        Ok(())
+    }
 }
 
 impl Commit {
@@ -58,6 +80,7 @@ impl Commit {
             let message = format!("a commit must change 1 to {MAX_FILES} files");
             return Err(Error::invalid(message));
         }
+        self.files.iter().try_for_each(File::check)?;
         let mut seen = HashSet::new();
         let written = self.files.iter().map(|file| &file.path);
         for path in written.chain(&self.deletions) {
@@ -78,18 +101,33 @@ pub struct Website {
     /// The commit of the website the author was shown, or `null` if there was none.
     pub expected_head: Option<String>,
     pub files: Vec<File>,
+    /// Files that the website before it has too, so that they need not be sent again.
+    #[serde(default)]
+    pub kept: Vec<Kept>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Kept {
+    pub path: String,
+    pub id: String,
 }
 
 impl Website {
     pub fn check(&self) -> Result<(), Error> {
         self.expected_head.as_deref().map_or(Ok(()), check_oid)?;
-        if self.files.is_empty() || self.files.len() > MAX_SITE_FILES {
+        if self.files.is_empty() || self.files.len() + self.kept.len() > MAX_SITE_FILES {
             let message = format!("a website must have 1 to {MAX_SITE_FILES} files");
             return Err(Error::invalid(message));
         }
         let mut seen = HashSet::from(OUR_SITE_FILES);
-        for File { path, .. } in &self.files {
+        self.files.iter().try_for_each(File::check)?;
+        for Kept { path, id } in &self.kept {
             check_path(path)?;
+            check_oid(id)?;
+        }
+        let kept = self.kept.iter().map(|file| &file.path);
+        for path in self.files.iter().map(|file| &file.path).chain(kept) {
             if !seen.insert(path) {
                 let message = format!("{path:?} is reserved or listed twice");
                 return Err(Error::invalid(message));

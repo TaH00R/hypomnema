@@ -26,7 +26,7 @@ import {
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AppearanceMenu } from "./appearance";
 import { errorText } from "./autosave";
-import { packBackup, unpackBackup } from "./backup";
+import { pack, unpackBackup } from "./backup";
 import { ItemDialog, NewItemDialog, WorkspaceDialog } from "./dialogs";
 import { download } from "./download";
 import { brokerUrl } from "./github";
@@ -223,7 +223,7 @@ export function App() {
       const files = await readFiles(workspace);
       const name = title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "workspace";
       const day = new Date().toLocaleDateString("sv");
-      download(`${name}-backup-${day}.zip`, "application/zip", packBackup(files));
+      download(`${name}-backup-${day}.zip`, "application/zip", pack(files));
     });
 
   const openBackupFile = (file: File) =>
@@ -503,6 +503,7 @@ export function App() {
             onHistory={() => leaveTo(async () => openDialog({ kind: "history", page: current.page }))}
             lead={lead}
             pages={pages}
+            assets={project?.layout.assets ?? ""}
             onSaved={(renamed) => {
               if (renamed || remote) {
                 void refresh(workspace).catch((error) => setError(errorText(error)));
@@ -547,6 +548,7 @@ export function App() {
           key={dialog.opening}
           workspace={workspace}
           page={dialog.page}
+          assets={project?.layout.assets ?? ""}
           onRestored={async () => {
             await refresh(workspace);
             await showPage(workspace, dialog.page.path);

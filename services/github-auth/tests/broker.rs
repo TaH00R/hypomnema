@@ -124,6 +124,10 @@ async fn fake_github() -> (String, Arc<Mutex<Fake>>) {
                 fake.pages = Some(pages.clone());
                 ok(pages)
             }
+            ("POST", "git/blobs") => ok(json!({"sha": "blob"})),
+            ("GET", "git/blobs/2222222222222222222222222222222222222222") => {
+                ok(json!({"encoding": "base64", "content": "iVBO\nRw==\n"}))
+            }
             ("POST", "git/trees") => ok(json!({"sha": "tree"})),
             ("POST", "git/commits") => ok(json!({"sha": PUBLISHED})),
             ("POST", "git/refs") | ("PATCH", "git/refs/heads/gh-pages") => {
@@ -483,6 +487,46 @@ async fn a_website_goes_to_its_own_branch_and_can_be_replaced() {
 }
 
 #[tokio::test]
+async fn pictures_are_read_and_stored_unchanged() {
+    let mut broker = Broker::start().await;
+    broker.sign_in().await;
+    let blob = "/api/repositories/ada/notes/blob?id=";
+    let reply = broker.get(&format!("{blob}{NEXT}")).await;
+    let reply: Value = reply.json().await.unwrap();
+    assert_eq!(reply["content"], "iVBORw==");
+    assert_eq!(broker.get(&format!("{blob}../x")).await.status(), 400);
+
+    let picture = json!({"path": "assets/a.png", "content": "iVBORw==", "base64": true});
+    let (status, _) = broker.commit(|b| b["files"] = json!([picture])).await;
+    assert_eq!(status, 200);
+    let mut site = website(None);
+    site["files"].as_array_mut().unwrap().push(picture.clone());
+    assert_eq!(broker.post(SITE, Some(STUDIO), &site).await.0, 200);
+    // One that is there already is not sent again.
+    let mut again = website(Some(PUBLISHED));
+    again["kept"] = json!([{"path": "assets/a.png", "id": NEXT}]);
+    broker.github.lock().unwrap().site_files = vec!["site-files/hypomnema.txt".into()];
+    assert_eq!(broker.post(SITE, Some(STUDIO), &again).await.0, 200);
+    again["kept"][0]["id"] = json!("blob");
+    assert_eq!(broker.post(SITE, Some(STUDIO), &again).await.0, 400);
+    site["files"][1]["content"] = json!("not base64!");
+    assert_eq!(broker.post(SITE, Some(STUDIO), &site).await.0, 400);
+    let fake = broker.github.lock().unwrap();
+    let sent = &fake.commits[0]["fileChanges"]["additions"][0];
+    assert_eq!(sent["contents"], "iVBORw==");
+    assert_eq!(fake.writes[0].2["content"], "iVBORw==");
+    let tree = fake.writes[1].2["tree"].as_array().unwrap();
+    let stored = tree.iter().find(|entry| entry["path"] == "assets/a.png");
+    assert_eq!(stored.unwrap()["sha"], "blob");
+    let mut trees = fake.writes.iter().filter(|write| write.1 == "git/trees");
+    let last = trees.next_back().unwrap().2["tree"].as_array().unwrap();
+    let kept = last.iter().find(|entry| entry["path"] == "assets/a.png");
+    assert_eq!(kept.unwrap()["sha"], NEXT);
+    let blobs = fake.writes.iter().filter(|write| write.1 == "git/blobs");
+    assert_eq!(blobs.count(), 1);
+}
+
+#[tokio::test]
 async fn a_website_from_elsewhere_or_a_newer_one_is_not_replaced() {
     let mut broker = Broker::start().await;
     broker.sign_in().await;
@@ -667,7 +711,7 @@ async fn unsafe_requests_never_reach_github() {
         400
     );
     assert_eq!(broker.commit(|b| b["force"] = json!(true)).await.0, 422);
-    let large = "x".repeat(6 * 1024 * 1024);
+    let large = "x".repeat(31 * 1024 * 1024);
     let (status, _) = broker
         .commit(|b| b["files"][0]["content"] = json!(large))
         .await;

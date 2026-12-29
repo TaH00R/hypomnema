@@ -1,5 +1,5 @@
 import { joinPage, parsePage, splitPage, validatePage, type Page } from "@hypomnema/core";
-import { PageView } from "@hypomnema/renderer";
+import { PageView, type FindImage } from "@hypomnema/renderer";
 import type { Node } from "@tiptap/pm/model";
 import { EditorContent, useEditor } from "@tiptap/react";
 import {
@@ -19,9 +19,10 @@ import { blockToNode, docToEdits } from "./blocks";
 import { download } from "./download";
 import { extensions } from "./extensions";
 import { newId } from "./ids";
+import { ImagePlaceContext, loadImages, prepareImage } from "./images";
 import { Menu } from "./Menu";
-import { saveFile, type StoredFile } from "./store";
-import { SlashMenu, Toolbar, type LinkTarget } from "./Toolbar";
+import { addImage, saveFile, type StoredFile } from "./store";
+import { insertBlock, SlashMenu, Toolbar, type LinkTarget } from "./Toolbar";
 import { buildWebPage } from "./webPage";
 
 export interface OpenPage extends StoredFile {
@@ -39,15 +40,19 @@ interface Props {
   onReady: (flush: () => Promise<boolean>) => void;
   onHistory: () => void;
   pages: LinkTarget[];
+  /** The folder for pictures. */
+  assets: string;
 }
 
-export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages }: Props) {
+export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages, assets }: Props) {
   const parts = useMemo(() => splitPage(stored.source), []);
   const [title, setTitle] = useState(stored.title);
   const [source, setSource] = useState(stored.source);
   const [status, setStatus] = useState<SaveStatus>({ state: "saved" });
-  const [preview, setPreview] = useState<Page>();
-  const [exportError, setExportError] = useState<string>();
+  const [preview, setPreview] = useState<{ page: Page; findImage: FindImage }>();
+  const [failure, setFailure] = useState<string>();
+  const { workspace } = stored;
+  const place = useMemo(() => ({ workspace, folder: assets }), [workspace, assets]);
   // Autosave outlives a render, but must call the latest version.
   const saved = useRef(onSaved);
   saved.current = onSaved;
@@ -99,6 +104,25 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages }:
     },
   });
 
+  editor.storage.image.add = (files) =>
+    void (async () => {
+      setFailure(undefined);
+      try {
+        for (const file of files) {
+          const { name, source, width, height } = await prepareImage(file);
+          const stored = await addImage(workspace, assets, name, source);
+          insertBlock(editor, { type: "image", attrs: { file: stored, width, height } });
+        }
+      } catch (error) {
+        setFailure(`Picture not added: ${errorText(error)}`);
+      }
+    })();
+
+  const showPreview = async () => {
+    const page = parsePage(build());
+    setPreview({ page, findImage: await loadImages(place, page) });
+  };
+
   useEffect(() => {
     onReady(() => autosave.flush());
     const onHide = () => {
@@ -128,11 +152,11 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages }:
   const exportSource = () => download(`${stored.id}.page.json`, "application/json", build());
   const exportWebPage = async () => {
     try {
-      setExportError(undefined);
+      setFailure(undefined);
       const page = parsePage(build());
-      download(`${page.slug || page.id}.html`, "text/html", await buildWebPage(page));
+      download(`${page.slug || page.id}.html`, "text/html", await buildWebPage(page, await loadImages(place, page)));
     } catch (error) {
-      setExportError(errorText(error));
+      setFailure(`Web page not saved: ${errorText(error)}`);
     }
   };
 
@@ -164,7 +188,7 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages }:
         </span>
         <button
           aria-pressed={preview !== undefined}
-          onClick={() => setPreview(preview ? undefined : parsePage(build()))}
+          onClick={() => (preview ? setPreview(undefined) : void showPreview())}
         >
           <Eye aria-hidden /> Preview
         </button>
@@ -196,12 +220,12 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages }:
           </ul>
         </details>
       )}
-      {exportError && (
+      {failure && (
         <p role="alert" className="error">
-          Web page not saved: {exportError}
+          {failure}
         </p>
       )}
-      {preview && <PageView page={preview} />}
+      {preview && <PageView {...preview} />}
       <article className="editor" hidden={preview !== undefined}>
         <input
           className="title"
@@ -216,7 +240,9 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages }:
             autosave.changed();
           }}
         />
-        <EditorContent editor={editor} />
+        <ImagePlaceContext value={place}>
+          <EditorContent editor={editor} />
+        </ImagePlaceContext>
         <SlashMenu editor={editor} />
       </article>
     </main>

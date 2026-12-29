@@ -54,8 +54,19 @@ export function joinPage(page: string, title: string, blocks: BlockEdit[]): stri
   return joinPageJson(page, title, JSON.stringify(blocks));
 }
 
-/** Text files by path. */
+/** Files by path: text, or Base64 where `isBinary` says so. */
 export type Files = Record<string, string>;
+
+/** Whether a file is a picture that is not text. SVG is text. */
+export const isBinary = (path: string) => /\.(png|jpe?g|gif|webp)$/i.test(path);
+
+/** Rust needs only the paths of pictures, so their contents, which are large, stay here. */
+const withoutPictures = (files: Files) =>
+  JSON.stringify(
+    Object.fromEntries(
+      Object.entries(files).map(([path, source]) => [path, isBinary(path) ? path : source]),
+    ),
+  );
 
 /** The folders of a project. */
 export type Folders = Project["layout"];
@@ -64,12 +75,19 @@ export const CONFIG_FILE = "hypomnema.config.json";
 
 /** Reads a project's tree and problems. Throws if it cannot be opened at all. */
 export function loadProject(files: Files): Project {
-  return JSON.parse(loadProjectJson(JSON.stringify(files))) as Project;
+  return JSON.parse(loadProjectJson(withoutPictures(files))) as Project;
 }
 
 /** Works out which files an edit writes or deletes. Changes nothing by itself. */
 export function editProject(files: Files, edit: Edit): Change[] {
-  return JSON.parse(editProjectJson(JSON.stringify(files), JSON.stringify(edit))) as Change[];
+  const changes = JSON.parse(
+    editProjectJson(withoutPictures(files), JSON.stringify(edit)),
+  ) as Change[];
+  // A picture that moves names the path it had.
+  return changes.map(({ path, source }) => ({
+    path,
+    source: source !== null && isBinary(path) ? files[source]! : source,
+  }));
 }
 
 export function newProject(id: string, title: string, folders: Folders): Change[] {
@@ -78,7 +96,7 @@ export function newProject(id: string, title: string, folders: Folders): Change[
 
 /** Decides which pages the website has and where. Private pages are not in the result. */
 export function planSite(files: Files): SitePlan {
-  return JSON.parse(planSiteJson(JSON.stringify(files))) as SitePlan;
+  return JSON.parse(planSiteJson(withoutPictures(files))) as SitePlan;
 }
 
 /** Proposes folders for a repository from its file paths. */

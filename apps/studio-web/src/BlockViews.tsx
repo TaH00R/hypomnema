@@ -1,6 +1,7 @@
 import { CALLOUTS, renderEquation } from "@hypomnema/renderer";
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { useEffect, useId, useMemo, useRef } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ImagePlaceContext, loadImage } from "./images";
 
 export function EquationView({ node, editor, updateAttributes }: NodeViewProps) {
   const { latex, label, display } = node.attrs as {
@@ -48,6 +49,61 @@ export function EquationView({ node, editor, updateAttributes }: NodeViewProps) 
           value={label}
           onChange={(event) => updateAttributes({ label: event.target.value })}
         />
+      </div>
+    </NodeViewWrapper>
+  );
+}
+
+const SIZES = [
+  ["small", "Small"],
+  ["medium", "Medium"],
+  ["", "Full width"],
+] as const;
+
+export function ImageView({ node, editor, updateAttributes }: NodeViewProps) {
+  const { file, alt, caption, size, width, height } = node.attrs as Record<string, string>;
+  const place = useContext(ImagePlaceContext);
+  const [src, setSrc] = useState<string | null>();
+  useEffect(() => {
+    let current = true;
+    const show = (src: string | undefined) => current && setSrc(src ?? null);
+    loadImage(place, file!).then(show, () => show(undefined));
+    return () => void (current = false);
+  }, [place, file]);
+  return (
+    <NodeViewWrapper className="block image" contentEditable={false}>
+      <div className="hyp-image" data-size={size || undefined}>
+        {src && <img src={src} alt={alt} width={width} height={height} />}
+        {src === null && <p className="error">The picture {file} is not in this workspace.</p>}
+      </div>
+      <div className="fields">
+        <input
+          aria-label="Description for people who cannot see the picture"
+          placeholder="Describe it for people who cannot see it"
+          readOnly={!editor.isEditable}
+          value={alt}
+          onChange={(event) => updateAttributes({ alt: event.target.value })}
+        />
+        <input
+          aria-label="Caption"
+          placeholder="Caption (optional)"
+          readOnly={!editor.isEditable}
+          value={caption}
+          onChange={(event) => updateAttributes({ caption: event.target.value })}
+        />
+        <select
+          className="quiet"
+          aria-label="Size of the picture"
+          disabled={!editor.isEditable}
+          value={size}
+          onChange={(event) => updateAttributes({ size: event.target.value })}
+        >
+          {SIZES.map(([size, name]) => (
+            <option key={size} value={size}>
+              {name}
+            </option>
+          ))}
+        </select>
       </div>
     </NodeViewWrapper>
   );

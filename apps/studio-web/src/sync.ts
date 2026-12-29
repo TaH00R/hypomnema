@@ -8,6 +8,15 @@ export function diff(from: Files, to: Files): Change[] {
     .map((path) => ({ path, source: to[path] ?? null }));
 }
 
+export function applyChanges(files: Files, changes: Change[]): Files {
+  const result = { ...files };
+  for (const { path, source } of changes) {
+    if (source === null) delete result[path];
+    else result[path] = source;
+  }
+  return result;
+}
+
 export interface Merge {
   /** Changes from GitHub to files that were not changed here. */
   incoming: Change[];

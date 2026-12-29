@@ -6,7 +6,7 @@ import {
   mergeAttributes,
   textblockTypeInputRule,
 } from "@tiptap/core";
-import { Plugin } from "@tiptap/pm/state";
+import { Plugin, TextSelection } from "@tiptap/pm/state";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import { ListItem, TaskItem, TaskList } from "@tiptap/extension-list";
 import Link from "@tiptap/extension-link";
@@ -15,7 +15,7 @@ import CodeBlock from "@tiptap/extension-code-block";
 import { isValidLink, type Callout as CalloutKind } from "@hypomnema/renderer";
 import StarterKit from "@tiptap/starter-kit";
 import { blockToNode, isBlockSource } from "./blocks";
-import { CalloutView, CodeView, EquationView, OpaqueView } from "./BlockViews";
+import { CalloutView, CodeView, EquationView, ImageView, OpaqueView } from "./BlockViews";
 import { InlineMathView } from "./InlineMathView";
 import { newId } from "./ids";
 
@@ -32,6 +32,7 @@ const BLOCKS = [
   "table",
   "horizontalRule",
   "equation",
+  "image",
   "opaque",
 ];
 
@@ -246,6 +247,68 @@ const Callout = Node.create({
   addNodeView: () => ReactNodeViewRenderer(CalloutView),
 });
 
+declare module "@tiptap/core" {
+  interface Storage {
+    /** Set by the page editor. Stores picture files and puts them into the page. */
+    image: { add?: (files: File[]) => void };
+  }
+}
+
+const IMAGE = { file: "", alt: "", caption: "", size: "", width: null, height: null };
+
+const Image = Node.create({
+  name: "image",
+  group: "block",
+  atom: true,
+  addStorage: (): { add?: (files: File[]) => void } => ({}),
+  addAttributes() {
+    const attribute = (name: keyof typeof IMAGE) => ({
+      default: IMAGE[name],
+      parseHTML: (e: HTMLElement) => {
+        const text = e.getAttribute(`data-${name}`);
+        return IMAGE[name] === null ? Number(text) || null : (text ?? "");
+      },
+      renderHTML: (attrs: Record<string, unknown>) => ({ [`data-${name}`]: attrs[name] }),
+    });
+    return Object.fromEntries(
+      (Object.keys(IMAGE) as (keyof typeof IMAGE)[]).map((name) => [name, attribute(name)]),
+    );
+  },
+  // Not `<img>`: a pasted one is on another website and not among our files.
+  parseHTML: () => [{ tag: "div[data-file]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes],
+  addNodeView: () => ReactNodeViewRenderer(ImageView),
+  addProseMirrorPlugins() {
+    const { storage } = this;
+    const add = (data: DataTransfer | null) => {
+      const files = [...(data?.files ?? [])].filter(({ type }) => type.startsWith("image/"));
+      // Text programs add a picture of the text that they copy.
+      if (files.length === 0 || data!.getData("text/plain")) return false;
+      storage.add?.(files);
+      return true;
+    };
+    return [
+      new Plugin({
+        props: {
+          handlePaste: (view, event) => view.editable && add(event.clipboardData),
+          handleDrop: (view, event) => {
+            if (!view.editable || !event.dataTransfer?.files.length) return false;
+            const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+            if (at) {
+              const near = TextSelection.near(view.state.doc.resolve(at.pos));
+              view.dispatch(view.state.tr.setSelection(near));
+            }
+            // Otherwise the browser would leave the studio and open the file.
+            event.preventDefault();
+            add(event.dataTransfer);
+            return true;
+          },
+        },
+      }),
+    ];
+  },
+});
+
 /** Joined cells are not in our format; pasted ones are taken apart. */
 const noSpans = { colspan: { default: 1, parseHTML: () => 1 }, rowspan: { default: 1, parseHTML: () => 1 } };
 
@@ -289,6 +352,7 @@ export const extensions = [
   BlockIdentity,
   BlockClipboard,
   Equation,
+  Image,
   InlineMath,
   Opaque,
 ];

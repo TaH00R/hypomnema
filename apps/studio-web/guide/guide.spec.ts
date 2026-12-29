@@ -70,6 +70,28 @@ test("history", async ({ page }) => {
   await shot(page, "workspace-menu");
 });
 
+test("pictures", async ({ page }) => {
+  await start(page);
+  await newPage(page, "Gradient descent");
+  await content(page).click();
+  await page.keyboard.type("Each step goes downhill, and the steps get shorter near the valley:");
+  await page.keyboard.press("Enter");
+  const film = [0, 1, 2, 3, 4, 5, 6].map((i) => -3 * 0.62 ** i);
+  const place = (x: number) => [400 + x * 110, 270 - x * x * 26] as const;
+  const curve = Array.from({ length: 61 }, (_, i) => place(-3.2 + i * 0.105).join(",")).join(" ");
+  const dots = film.map((x) => `<circle cx="${place(x)[0]}" cy="${place(x)[1]}" r="8" fill="#e8590c"/>`).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" width="800" height="300"><polyline points="${curve}" fill="none" stroke="#0b7265" stroke-width="5"/><polyline points="${film.map((x) => place(x).join(",")).join(" ")}" fill="none" stroke="#e8590c" stroke-width="2"/>${dots}</svg>`;
+  await page.getByRole("button", { name: "Insert", exact: true }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Picture", exact: true }).click();
+  await (await chooser).setFiles({ name: "descent.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) });
+  await page.getByLabel("Description for people").fill("A valley with dots that move down to its lowest point");
+  await page.getByLabel("Caption").fill("Seven steps of gradient descent");
+  await saved(page);
+  await page.locator(".image img").evaluate((img: HTMLImageElement) => img.decode());
+  await shot(page, "pictures");
+});
+
 test("phone", async ({ page }) => {
   await start(page);
   await openPage(page, /^Linear regression/);

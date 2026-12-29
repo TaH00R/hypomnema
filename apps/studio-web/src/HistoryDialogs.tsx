@@ -3,6 +3,7 @@ import { PageView } from "@hypomnema/renderer";
 import { useEffect, useState } from "react";
 import { errorText } from "./autosave";
 import { Dialog } from "./dialogs";
+import { loadImages, type ImagePlace } from "./images";
 import {
   clearHistory,
   listDeleted,
@@ -17,13 +18,15 @@ const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle
 interface PageHistoryProps {
   workspace: string;
   page: { id: string; path: string };
+  /** The folder for pictures. */
+  assets: string;
   /** Called with the page's contents replaced. */
   onRestored: () => Promise<void>;
   onClose: () => void;
 }
 
 /** Shows how a page was before, and brings that back if the author wants. */
-export function PageHistoryDialog({ workspace, page, onRestored, onClose }: PageHistoryProps) {
+export function PageHistoryDialog({ workspace, page, assets, onRestored, onClose }: PageHistoryProps) {
   const [versions, failure] = useLoaded(() => listVersions(workspace, page.id));
   const [chosen, setChosen] = useState<OldVersion>();
   const shown = chosen ?? versions?.[0];
@@ -59,7 +62,7 @@ export function PageHistoryDialog({ workspace, page, onRestored, onClose }: Page
             ))}
           </fieldset>
           <section aria-label="This version" tabIndex={0}>
-            <OldPage source={shown.source} />
+            <OldPage key={shown.key} source={shown.source} place={{ workspace, folder: assets }} />
           </section>
         </div>
       )}
@@ -68,9 +71,14 @@ export function PageHistoryDialog({ workspace, page, onRestored, onClose }: Page
   );
 }
 
-function OldPage({ source }: { source: string }) {
+function OldPage({ source, place }: { source: string; place: ImagePlace }) {
+  const [findImage] = useLoaded(async () => {
+    const find = await loadImages(place, parsePage(source));
+    // In an object, because React would call a function.
+    return { find };
+  });
   try {
-    return <PageView page={parsePage(source)} />;
+    return <PageView page={parsePage(source)} {...(findImage && { findImage: findImage.find })} />;
   } catch {
     return <pre>{source}</pre>;
   }

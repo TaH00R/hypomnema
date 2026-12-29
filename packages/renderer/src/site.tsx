@@ -1,12 +1,13 @@
 import { parsePage, type Files, type Page, type SiteEntry, type SitePlan } from "@hypomnema/core";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { imageData } from "./images";
 import { PageView, renderText } from "./PageView";
 
 // Everything comes from the plan, which has no private pages. Do not look for pages in
 // `files` in any other way.
 
-/** Holds the style sheets. The plan keeps this address free. */
+/** Holds the style sheets and pictures. The plan keeps this address free. */
 const ASSETS = "site-files";
 
 /** No scripts at all; everything comes from the website itself. */
@@ -22,6 +23,8 @@ export interface Styles {
 }
 
 interface Options {
+  /** Told about each picture that a page shows, with its file and its place on the website. */
+  onImage?: (path: string, target: string) => void;
   /** Puts the styles into the page instead of linking to them. */
   inline?: Styles;
   /** Links name `index.html`, for opening the files without a web server. */
@@ -47,7 +50,7 @@ const startPage = (plan: SitePlan): SiteEntry =>
     children: [],
   };
 
-/** Builds all files of the website. The same input always gives the same text. */
+/** Builds all files of the website. Of the pictures, only those on public pages are in it. The same input always gives the same text. */
 export function renderSite(
   plan: SitePlan,
   files: Files,
@@ -55,8 +58,9 @@ export function renderSite(
   indexFiles = false,
 ): Files {
   const site: Files = { [`${ASSETS}/site.css`]: styles.theme };
+  const onImage = (path: string, target: string) => void (site[target] = files[path]!);
   for (const entry of listPages(plan)) {
-    const html = renderSitePage(plan, files, entry.url, { indexFiles });
+    const html = renderSitePage(plan, files, entry.url, { indexFiles, onImage });
     if (usesMath(html)) site[`${ASSETS}/math.css`] = styles.math;
     site[entry.url ? `${entry.url}/index.html` : "index.html"] = html;
   }
@@ -70,7 +74,7 @@ export function renderSitePage(
   plan: SitePlan,
   files: Files,
   url: string,
-  { inline, indexFiles = false }: Options = {},
+  { inline, indexFiles = false, onImage }: Options = {},
 ): string {
   const pages = listPages(plan);
   const index = pages.findIndex((entry) => entry.url === url);
@@ -87,6 +91,14 @@ export function renderSitePage(
   const findPage = (id: string) => {
     const target = pages.find((other) => other.kind === "page" && other.id === id);
     return target && link(target.url);
+  };
+  const findImage = (file: string) => {
+    const path = `${plan.assets}/${file}`;
+    if (!Object.hasOwn(files, path)) return undefined;
+    if (inline) return imageData(path, files[path]!);
+    const target = `${ASSETS}/images/${file}`;
+    onImage?.(path, target);
+    return up + target.split("/").map(encodeURIComponent).join("/");
   };
   /** The chapters around this page, outermost first. */
   const trail = pages.filter(
@@ -180,7 +192,7 @@ export function renderSitePage(
               </div>
             )
           )}
-          {page && <PageView page={page} titled={!isStart} findPage={findPage} />}
+          {page && <PageView page={page} titled={!isStart} findPage={findPage} findImage={findImage} />}
           {isStart ? cards(plan.entries) : !page && cards(entry.children)}
           {!isStart && (
             <nav className="turn" aria-label="Previous and next">

@@ -24,6 +24,8 @@ pub struct SitePlan {
     pub home: Option<SiteEntry>,
     /// Everything else, in reading order.
     pub entries: Vec<SiteEntry>,
+    /// The folder that image blocks name files in.
+    pub assets: String,
     /// Reasons why the website cannot be built yet.
     pub problems: Vec<String>,
 }
@@ -74,7 +76,12 @@ pub fn plan_site(files: &Files) -> Result<SitePlan, ProjectError> {
         let message = "no page is public yet".to_owned();
         planner.problems.push(message);
     }
-    let Project { title, site, .. } = project;
+    let Project {
+        title,
+        site,
+        layout,
+        ..
+    } = project;
     Ok(SitePlan {
         title,
         description: site.description,
@@ -82,6 +89,7 @@ pub fn plan_site(files: &Files) -> Result<SitePlan, ProjectError> {
         color,
         home,
         entries,
+        assets: layout.assets,
         problems: planner.problems,
     })
 }
