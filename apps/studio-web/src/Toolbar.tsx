@@ -8,6 +8,7 @@ import {
   Code,
   CodeXml,
   Heading2,
+  Film,
   Image,
   Italic,
   Lightbulb,
@@ -107,6 +108,12 @@ const INSERTS: Insert[] = [
     run: (editor) => editor.chain().focus().setNode("codeBlock").run(),
   },
   { name: "Picture", Icon: Image, words: "image photo drawing", run: chooseImages },
+  {
+    name: "Video",
+    Icon: Film,
+    words: "youtube vimeo movie mp4 clip film attachment",
+    run: (editor) => void insertBlock(editor, { type: "video" }),
+  },
   {
     name: "Simulation",
     Icon: ChartSpline,

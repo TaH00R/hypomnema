@@ -165,7 +165,7 @@ fn kind_of(path: &str) -> FolderKind {
     match extension.to_ascii_lowercase().as_str() {
         "ipynb" => FolderKind::Notebooks,
         "md" | "markdown" => FolderKind::Notes,
-        "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" => FolderKind::Images,
+        "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" | "mp4" | "webm" => FolderKind::Images,
         "csv" | "tsv" | "parquet" | "npy" | "npz" | "h5" | "pkl" | "pt" | "onnx" => {
             FolderKind::Data
         }

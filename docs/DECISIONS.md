@@ -290,6 +290,16 @@ All are blocks of version 1; none changes an earlier one.
 - **It writes only what KaTeX can show:** its own commands are translated, and shortcuts for unknown symbols left out.
 - **It is loaded after the page,** in its own file, and is not part of published websites.
 
+### D26. Videos (2026-12-29)
+- **A `video` block has a `url` or a `file`,** never both. Until the author chooses it has neither, which is valid.
+- **YouTube and Vimeo play inside the page, other links stay links.** The frame waits, folded away, in a `<details>`
+  element. Browsers load a lazy frame only when it is unfolded, so this needs no script and readers are not tracked by
+  opening the page. Only pages with such a video allow these two sites, and nothing else, in a frame.
+- **Attached files are MP4 or WebM up to 20 MB,** kept beside pictures. One then still fits into a request to GitHub.
+  The place that phones write into videos is replaced by zeros.
+- **Large files go to GitHub one by one, before the website that names them.** The website still changes in one step.
+- **"Save as web page" and the website preview show links,** because players need scripts and an address on the web.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

@@ -511,7 +511,17 @@ async fn pictures_are_read_and_stored_unchanged() {
     assert_eq!(broker.post(SITE, Some(STUDIO), &again).await.0, 400);
     site["files"][1]["content"] = json!("not base64!");
     assert_eq!(broker.post(SITE, Some(STUDIO), &site).await.0, 400);
-    let fake = broker.github.lock().unwrap();
+    // A large one can be sent ahead of the website.
+    let writes = broker.github.lock().unwrap().writes.len();
+    let path = "/api/repositories/ada/notes/blob";
+    let large = json!({"content": "iVBORw=="});
+    let (status, reply) = broker.post(path, Some(STUDIO), &large).await;
+    assert_eq!((status, &reply["id"]), (200, &json!("blob")));
+    assert_eq!(broker.post(path, None, &large).await.0, 403);
+    let bad = json!({"content": "not base64!"});
+    assert_eq!(broker.post(path, Some(STUDIO), &bad).await.0, 400);
+    let mut fake = broker.github.lock().unwrap();
+    assert_eq!(fake.writes.split_off(writes).len(), 1);
     let sent = &fake.commits[0]["fileChanges"]["additions"][0];
     assert_eq!(sent["contents"], "iVBORw==");
     assert_eq!(fake.writes[0].2["content"], "iVBORw==");

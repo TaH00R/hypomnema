@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { imageData } from "./images";
 import { PageView, renderText } from "./PageView";
+import { PLAYERS } from "./video";
 
 // Everything comes from the plan, which has no private pages. Do not look for pages in
 // `files` in any other way.
@@ -13,8 +14,10 @@ const ASSETS = "site-files";
 /** No scripts, except our player on pages with simulations. Everything comes from the website itself. */
 const POLICY =
   "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; " +
-  "img-src 'self' data:; base-uri 'none'; form-action 'none'";
-const PLAYER_POLICY = `${POLICY}; script-src 'self' 'wasm-unsafe-eval'`;
+  "img-src 'self' data:; media-src 'self' data:; base-uri 'none'; form-action 'none'";
+const SCRIPTS = "; script-src 'self' 'wasm-unsafe-eval'";
+/** Pages with a video from another site may show that site's player. */
+const FRAMES = `; frame-src ${PLAYERS}`;
 
 export interface Styles {
   /** Trusted CSS for all pages, with the theme's fonts inside. */
@@ -73,6 +76,7 @@ export function renderSite(
 
 /** Text on a page cannot look like this, because its quotes are escaped. */
 const hasSimulation = (html: string) => html.includes(' data-simulation="');
+const hasEmbed = (html: string) => html.includes(' class="hyp-embed"');
 const usesMath = (html: string) => html.includes('class="katex');
 
 /** Builds the page at `url`, which must be in the plan. */
@@ -260,7 +264,7 @@ export function renderSitePage(
             title
           )}
           {isPaper && outlineView}
-          {page && <PageView page={page} titled={false} findPage={findPage} findImage={findImage} />}
+          {page && <PageView page={page} titled={false} findPage={findPage} findImage={findImage} canPlay={!inline} />}
           {isStart ? overview(plan.entries) : !page && overview(entry.children)}
           {!isStart && (
             <nav className="turn" aria-label="Previous and next">
@@ -312,7 +316,7 @@ export function renderSitePage(
       >
         <head>
           <meta charSet="utf-8" />
-          <meta httpEquiv="Content-Security-Policy" content={isLive ? PLAYER_POLICY : POLICY} />
+          <meta httpEquiv="Content-Security-Policy" content={POLICY + (isLive ? SCRIPTS : "") + (hasEmbed(content) ? FRAMES : "")} />
           <meta name="viewport" content="width=device-width" />
           <meta name="referrer" content="strict-origin-when-cross-origin" />
           {plan.authors && <meta name="author" content={plan.authors} />}

@@ -69,6 +69,13 @@ function dataToNode(type: unknown, data: Fields): JSONContent | undefined {
       const attrs = { file, alt, caption: caption ?? "", size: size ?? "", width, height };
       return { type, attrs };
     }
+    case "video": {
+      const { file, url, title, caption, width, height } = data;
+      if (!isText(title) || (caption !== undefined && !isText(caption))) return undefined;
+      if (file !== undefined && url !== undefined) return undefined;
+      if (!isText(file ?? "") || !isText(url ?? "")) return undefined;
+      return { type, attrs: { file: file ?? "", url: url ?? "", title, caption: caption ?? "", width, height } };
+    }
     case "simulation":
       return readSimulation(data) && { type, attrs: { scene: data } };
     case "divider":
@@ -231,6 +238,11 @@ function nodeToData(node: Node): [type: string, data: Data | null] {
     case "image": {
       const optional = { caption: caption || null, size: size || null };
       return ["image", { file, alt, ...optional, width: width ?? null, height: height ?? null }];
+    }
+    case "video": {
+      const { url } = node.attrs;
+      const optional = { caption: caption || null, width: width ?? null, height: height ?? null };
+      return ["video", { title, ...optional, file: file || null, url: url || null }];
     }
     case "simulation": {
       const scene = node.attrs["scene"] as Data;

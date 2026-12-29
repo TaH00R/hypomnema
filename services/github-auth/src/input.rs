@@ -94,6 +94,23 @@ impl Commit {
     }
 }
 
+/// One large file, sent before the website that names it in `kept`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Blob {
+    /// Base64.
+    pub content: String,
+}
+
+impl Blob {
+    pub fn check(&self) -> Result<(), Error> {
+        match STANDARD.decode(&self.content) {
+            Ok(_) => Ok(()),
+            Err(_) => Err(Error::invalid("the file is not Base64")),
+        }
+    }
+}
+
 /// A whole website, which replaces the one before it.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -101,7 +118,7 @@ pub struct Website {
     /// The commit of the website the author was shown, or `null` if there was none.
     pub expected_head: Option<String>,
     pub files: Vec<File>,
-    /// Files that the website before it has too, so that they need not be sent again.
+    /// Files that GitHub has already: from the website before it, or sent as a `Blob`.
     #[serde(default)]
     pub kept: Vec<Kept>,
 }

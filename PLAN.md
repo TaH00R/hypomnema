@@ -93,7 +93,9 @@ preferred technology fails its check, change it now.
 - [x] **P1.14 Simulations in lessons** (moved up from Phase 3; D23). Add one from a few templates, edit its formulas, and
       let readers move sliders, in the preview and on the website. *Check:* it is always bounded, runs no code from the
       lesson, works by keyboard, and shows its results without JavaScript too.
-- [ ] **P1.15 Videos.** Links to video sites, loaded only after a click. No hosting (scope §10).
+- [x] **P1.15 Videos** (D26). Links to YouTube and Vimeo, loaded only after a click, and attached MP4 or WebM files up
+      to 20 MB. *Check:* the website asks nothing of a video site before the click and needs no script for it; an attached
+      video holds no place; two large ones can be published at once.
 - [x] **P1.5 Backup.** Export and import a whole project as a file. *Check:* export → import gives equal content.
 - [ ] **P1.6 Revisions and recovery.** Checkpoints, restore, storage-full handling, migrations. *Check:* kill the app
       mid-edit and recover; a full disk gives a clear message and loses nothing; a v0 fixture migrates.

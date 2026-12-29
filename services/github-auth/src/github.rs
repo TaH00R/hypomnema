@@ -276,6 +276,23 @@ impl GitHub {
         Ok(content.split_whitespace().collect())
     }
 
+    /// Stores one Base64 file and returns its ID. Nobody sees it until something names it.
+    pub async fn add_blob(
+        &self,
+        config: &Config,
+        token: &str,
+        owner: &str,
+        name: &str,
+        content: &str,
+    ) -> Result<String, Error> {
+        let base = &config.github_api_url;
+        let url = format!("{base}/repos/{owner}/{name}/git/blobs");
+        let blob = json!({ "content": content, "encoding": "base64" });
+        let reply = send(self.client.post(url).bearer_auth(token).json(&blob)).await?;
+        let id = reply["sha"].as_str().map(str::to_owned);
+        id.ok_or_else(|| Error::github("GitHub sent an unexpected reply"))
+    }
+
     /// Adds one commit, only if the branch still points to `commit.expected_head`. GitHub
     /// checks and moves the branch in a single step, so no one else's work can be lost.
     pub async fn commit(

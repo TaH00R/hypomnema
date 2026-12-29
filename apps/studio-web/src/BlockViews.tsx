@@ -1,8 +1,11 @@
-import { CALLOUTS, renderEquation } from "@hypomnema/renderer";
+import { CALLOUTS, readVideoLink, renderEquation, Video } from "@hypomnema/renderer";
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { Check, Pencil } from "lucide-react";
+import { Check, FileVideo, Pencil } from "lucide-react";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { errorText } from "./autosave";
 import { ImagePlaceContext, loadImage } from "./images";
+import { addImage } from "./store";
+import { prepareVideo } from "./videos";
 import { MathInput, useMathMode, type MathInputHandle } from "./MathInput";
 
 function Formula({ latex, result }: { latex: string; result: ReturnType<typeof renderEquation> }) {
@@ -207,6 +210,124 @@ export function ImageView({ node, editor, updateAttributes }: NodeViewProps) {
           ))}
         </select>
       </div>
+    </NodeViewWrapper>
+  );
+}
+
+export function VideoView({ node, editor, updateAttributes }: NodeViewProps) {
+  const { file, url, title, caption, width, height } = node.attrs as Record<string, string>;
+  const place = useContext(ImagePlaceContext);
+  const [src, setSrc] = useState<string>();
+  const [link, setLink] = useState(url!);
+  const [failure, setFailure] = useState<string>();
+  const [isBusy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const isEmpty = !file && !url;
+
+  useEffect(() => {
+    if (isEmpty && !node.attrs["source"]) input.current?.focus();
+  }, []);
+  useEffect(() => {
+    setSrc(undefined);
+    if (!file) return;
+    let current = true;
+    void loadImage(place, file).then((src) => current && setSrc(src));
+    return () => void (current = false);
+  }, [place, file]);
+  // Undo in the page changes it from outside.
+  useEffect(() => setLink(url!), [url]);
+
+  const useLink = () => {
+    const text = link.trim();
+    if (!text || text === url) return;
+    if (!readVideoLink(text)) return setFailure("This is not a link to a YouTube or Vimeo video.");
+    setFailure(undefined);
+    updateAttributes({ url: text, file: "", width: null, height: null });
+  };
+  const useFile = async (chosen: File) => {
+    setFailure(undefined);
+    setBusy(true);
+    try {
+      const { name, source, width, height } = await prepareVideo(chosen);
+      const file = await addImage(place.workspace, place.folder, name, source);
+      updateAttributes({ file, url: "", width, height });
+    } catch (error) {
+      setFailure(`Video not added: ${errorText(error)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <NodeViewWrapper className="block video" contentEditable={false}>
+      {isEmpty ? (
+        <div className="video-choice">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              useLink();
+            }}
+          >
+            <input
+              ref={input}
+              type="url"
+              aria-label="Link to a YouTube or Vimeo video"
+              placeholder="Paste a YouTube or Vimeo link"
+              readOnly={!editor.isEditable}
+              value={link}
+              onChange={(event) => setLink(event.target.value)}
+              onPaste={(event) => {
+                const text = event.clipboardData.getData("text/plain").trim();
+                if (!readVideoLink(text)) return;
+                event.preventDefault();
+                updateAttributes({ url: text });
+              }}
+            />
+            <button disabled={!link.trim()}>Add</button>
+          </form>
+          <span className="hint">or</span>
+          <label className="button">
+            <FileVideo aria-hidden /> {isBusy ? "Adding…" : "Choose a file"}
+            <input
+              type="file"
+              aria-label="Choose a video file"
+              accept="video/mp4,video/webm"
+              disabled={!editor.isEditable || isBusy}
+              onChange={(event) => {
+                const [chosen] = event.target.files ?? [];
+                event.target.value = "";
+                if (chosen) void useFile(chosen);
+              }}
+            />
+          </label>
+          <p className="hint">MP4 or WebM, up to 20 MB. Longer videos work best as a link.</p>
+        </div>
+      ) : (
+        <>
+          <Video data={{ url: url!, title: title!, ...(width && height && { width, height }) }} src={src} canPlay />
+          <div className="fields">
+            <input
+              aria-label="Title of the video"
+              placeholder="Title: what does it show?"
+              readOnly={!editor.isEditable}
+              value={title}
+              onChange={(event) => updateAttributes({ title: event.target.value })}
+            />
+            <input
+              aria-label="Caption"
+              placeholder="Caption (optional)"
+              readOnly={!editor.isEditable}
+              value={caption}
+              onChange={(event) => updateAttributes({ caption: event.target.value })}
+            />
+          </div>
+        </>
+      )}
+      {failure && (
+        <p role="alert" className="error">
+          {failure}
+        </p>
+      )}
     </NodeViewWrapper>
   );
 }

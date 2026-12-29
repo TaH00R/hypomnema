@@ -145,7 +145,7 @@ pub fn validate_page(page: &Page) -> Vec<Issue> {
 fn supported_version(kind: &str) -> Option<u32> {
     match kind {
         "paragraph" | "heading" | "equation" | "list" | "code" | "table" | "quote" | "callout"
-        | "divider" | "image" | "simulation" => Some(1),
+        | "divider" | "image" | "video" | "simulation" => Some(1),
         _ => None,
     }
 }
@@ -217,6 +217,30 @@ fn validate_content(block: &Block, push: &mut impl FnMut(Severity, IssueKind)) {
             let size = data.get("size");
             let known = |s: &serde_json::Value| s == "small" || s == "medium";
             require("size", "small or medium", size.is_none_or(known));
+            for field in ["width", "height"] {
+                let size = data.get(field);
+                let valid = size.is_none_or(|s| s.as_u64().is_some_and(|s| s > 0));
+                require(field, "a whole number above 0", valid);
+            }
+        }
+        "video" => {
+            // A file among the assets, or a link to a video elsewhere, or not chosen yet.
+            let (file, url) = (data.get("file"), data.get("url"));
+            let is_file = file.is_none_or(|f| f.as_str().is_some_and(is_video_file));
+            let one = file.is_none() || url.is_none();
+            require(
+                "file",
+                "a video in the assets folder, or a link",
+                is_file && one,
+            );
+            let web = |u: &Value| {
+                u.as_str()
+                    .is_some_and(|u| is_valid_link(u) && u.to_ascii_lowercase().starts_with("http"))
+            };
+            require("url", "a web address", url.is_none_or(web));
+            require("title", "text", data["title"].is_string());
+            let caption = data.get("caption");
+            require("caption", "text", caption.is_none_or(|c| c.is_string()));
             for field in ["width", "height"] {
                 let size = data.get(field);
                 let valid = size.is_none_or(|s| s.as_u64().is_some_and(|s| s > 0));
@@ -338,7 +362,15 @@ fn validate_simulation(data: &Value, push: &mut impl FnMut(Severity, IssueKind))
 
 /// A path below the assets folder, of a kind that browsers show as a picture.
 pub fn is_image_file(path: &str) -> bool {
-    let kinds = ["png", "jpg", "jpeg", "gif", "webp", "svg"];
+    is_asset(path, &["png", "jpg", "jpeg", "gif", "webp", "svg"])
+}
+
+/// A path below the assets folder, of a kind that all current browsers play.
+pub fn is_video_file(path: &str) -> bool {
+    is_asset(path, &["mp4", "webm"])
+}
+
+fn is_asset(path: &str, kinds: &[&str]) -> bool {
     let kind = path.rsplit_once('.').map(|(_, kind)| kind.to_lowercase());
     is_safe_path(path) && kind.is_some_and(|kind| kinds.contains(&kind.as_str()))
 }

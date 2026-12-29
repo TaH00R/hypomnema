@@ -62,7 +62,7 @@ export function joinPage(page: string, title: string, blocks: BlockEdit[]): stri
 export type Files = Record<string, string>;
 
 /** Whether a file is a picture that is not text. SVG is text. */
-export const isBinary = (path: string) => /\.(png|jpe?g|gif|webp)$/i.test(path);
+export const isBinary = (path: string) => /\.(png|jpe?g|gif|webp|mp4|webm)$/i.test(path);
 
 /** Rust needs only the paths of pictures, so their contents, which are large, stay here. */
 const withoutPictures = (files: Files) =>

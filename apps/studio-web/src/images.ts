@@ -103,11 +103,11 @@ function prepareSvg(name: string, source: string): NewImage {
 }
 
 /** A short name that works in addresses and on every system. */
-const nameFor = (name: string) =>
+export const nameFor = (name: string, other = "picture") =>
   name
     .replace(/\.[^.]*$/, "")
     .normalize("NFKD")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .slice(0, 60)
-    .replace(/^-+|-+$/g, "") || "picture";
+    .replace(/^-+|-+$/g, "") || other;

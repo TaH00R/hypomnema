@@ -32,7 +32,11 @@ for (const name of FIXTURES) {
     reader.on("request", (request) => requests.push(request.url()));
     await reader.setContent(html);
     const article = (target: typeof page) =>
-      target.locator(".hyp-page").evaluate((element) => element.outerHTML);
+      target.locator(".hyp-page").evaluate((element) => {
+        // A saved page holds no players, only links to such videos.
+        for (const video of element.querySelectorAll(".hyp-embed, .hyp-video-link")) video.remove();
+        return element.outerHTML;
+      });
     expect(await article(reader)).toBe(await article(page));
     expect(await reader.locator("script").count()).toBe(0);
     expect(requests.filter((url) => !url.startsWith("data:"))).toEqual([]);

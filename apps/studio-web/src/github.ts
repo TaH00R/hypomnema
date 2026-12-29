@@ -195,7 +195,7 @@ const MAX_COMMIT_FILES = 400;
 /** Splits changes that are too large for one commit. Pictures come before the pages with them. */
 export function toCommits(changes: Change[]): Change[][] {
   const [pictures, others] = [true, false].map((wanted) =>
-    changes.filter(({ path }) => /\.(svg|png|jpe?g|gif|webp)$/i.test(path) === wanted),
+    changes.filter(({ path }) => /\.(svg|png|jpe?g|gif|webp|mp4|webm)$/i.test(path) === wanted),
   );
   const commits: Change[][] = [[]];
   let size = 0;
@@ -232,10 +232,18 @@ export async function publishSite(place: Repo, site: Site, website: Files) {
   const old = new Map(site.files.map(({ path, id }) => [path, id]));
   const files = [];
   const kept = [];
+  let size = 0;
   for (const [path, content] of Object.entries(website)) {
     const id = isBinary(path) && (await gitId(path, content));
     if (id && old.get(path) === id) kept.push({ path, id });
-    else files.push(toFile(path, content));
+    else if (id && size + content.length > MAX_COMMIT) {
+      // Too much for one request. Readers see nothing of it before the website itself is sent.
+      const sent = await call<{ id: string }>(`${at(place)}/blob`, { content });
+      kept.push({ path, id: sent.id });
+    } else {
+      files.push(toFile(path, content));
+      if (id) size += content.length;
+    }
   }
   const body = { expectedHead: site.head, files, kept };
   return call<{ head: string; pages: Pages }>(`${at(place)}/site`, body);

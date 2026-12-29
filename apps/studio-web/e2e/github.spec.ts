@@ -194,7 +194,7 @@ test("a commit whose reply got lost is recognised as saved", async ({ page }) =>
 test("files the studio cannot read are left alone and never overwritten", async ({ page }) => {
   const broker = new FakeBroker({ ...CODE });
   await connect(page, broker);
-  broker.push({ "course/content/film.mp4": "\0", "course/content/maps.page.json": "\0" });
+  broker.push({ "course/content/film.mov": "\0", "course/content/maps.page.json": "\0" });
   const before = broker.blobsRead;
   await save(page);
   await expect(dialog(page)).toContainText("Everything is saved");

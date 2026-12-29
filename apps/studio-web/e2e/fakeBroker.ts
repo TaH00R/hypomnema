@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 type Files = Record<string, string>;
 
 /** Git's ID for a file. */
-const isPicture = (path: string) => /\.(png|jpe?g|gif|webp)$/i.test(path);
+const isPicture = (path: string) => /\.(png|jpe?g|gif|webp|mp4|webm)$/i.test(path);
 /** Pictures are kept as Base64, like in the studio. */
 const bytesOf = (path: string, text: string) => Buffer.from(text, isPicture(path) ? "base64" : "utf8");
 const idOf = (path: string, text: string) => {
@@ -32,6 +32,8 @@ export class FakeBroker {
   others: string[] = [];
   /** The published website, one entry for each time. */
   sites: Files[] = [];
+  /** Large files sent before the website that names them. */
+  sentAhead = new Map<string, string>();
   /** Files that the last website did not send again. */
   kept = 0;
   /** `unknown`: the app may not change the setting. */
@@ -95,6 +97,11 @@ export class FakeBroker {
         return [200, { texts: body.blobs.map(read) }];
       }
       case `${base}/blob`: {
+        if (body) {
+          const id = idOf("x.png", body.content);
+          this.sentAhead.set(id, body.content);
+          return [200, { id }];
+        }
         const id = url.searchParams.get("id");
         const all = this.commits.flatMap(({ files }) => Object.entries(files));
         const [path, text] = all.find((file) => idOf(...file) === id)!;
@@ -113,6 +120,8 @@ export class FakeBroker {
         if (body.expectedHead !== now) return [409, { code: "stale", message: "the branch has changed" }];
         const old = this.sites.at(-1) ?? {};
         const kept = body.kept.map(({ path, id }: any) => {
+          const sent = this.sentAhead.get(id);
+          if (sent) return [path, sent];
           if (idOf(path, old[path]!) !== id) throw new Error(`${path} is not on the website`);
           return [path, old[path]];
         });

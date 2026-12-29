@@ -238,6 +238,16 @@ fn malformed_lists_tables_and_boxes_are_reported() {
         ("image", json!({"file": "../x.png", "alt": ""}), "file"),
         ("image", json!({"file": "x.html", "alt": ""}), "file"),
         ("image", json!({"file": "x.png"}), "alt"),
+        ("video", json!({"title": "", "file": "a.mov"}), "file"),
+        ("video", json!({"title": "", "file": "../a.mp4"}), "file"),
+        (
+            "video",
+            json!({"title": "", "file": "a.mp4", "url": "https://a.example"}),
+            "file",
+        ),
+        ("video", json!({"title": "", "url": "page:p"}), "url"),
+        ("video", json!({"title": "", "url": "javascript:x"}), "url"),
+        ("video", json!({"url": "https://youtu.be/x"}), "title"),
         ("simulation", json!({}), "controls"),
         ("simulation", json!({"controls": [], "curves": []}), "from"),
         (

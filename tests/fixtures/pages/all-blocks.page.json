@@ -273,6 +273,27 @@
       "id": "b_image",
       "type": "image",
       "version": 1
+    },
+    {
+      "data": {
+        "caption": "Two minutes",
+        "title": "Vectors",
+        "url": "https://youtu.be/dQw4w9WgXcQ?t=1m5s"
+      },
+      "id": "b_video",
+      "type": "video",
+      "version": 1
+    },
+    {
+      "data": {
+        "file": "clip.webm",
+        "height": 20,
+        "title": "A clip",
+        "width": 40
+      },
+      "id": "b_clip",
+      "type": "video",
+      "version": 1
     }
   ],
   "id": "p_all",

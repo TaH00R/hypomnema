@@ -24,6 +24,7 @@ import { newId } from "./ids";
 import { ImagePlaceContext, loadImages, prepareImage } from "./images";
 import { Menu } from "./Menu";
 import { addImage, saveFile, type StoredFile } from "./store";
+import { prepareVideo } from "./videos";
 import { insertBlock, SlashMenu, Toolbar, type LinkTarget } from "./Toolbar";
 import { buildWebPage } from "./webPage";
 
@@ -111,12 +112,13 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages, a
       setFailure(undefined);
       try {
         for (const file of files) {
-          const { name, source, width, height } = await prepareImage(file);
+          const type = file.type.startsWith("video/") ? "video" : "image";
+          const { name, source, width, height } = await (type === "video" ? prepareVideo : prepareImage)(file);
           const stored = await addImage(workspace, assets, name, source);
-          insertBlock(editor, { type: "image", attrs: { file: stored, width, height } });
+          insertBlock(editor, { type, attrs: { file: stored, width, height } });
         }
       } catch (error) {
-        setFailure(`Picture not added: ${errorText(error)}`);
+        setFailure(`Not added: ${errorText(error)}`);
       }
     })();
 
@@ -241,7 +243,7 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages, a
           {failure}
         </p>
       )}
-      {preview && <PageView {...preview} />}
+      {preview && <PageView {...preview} canPlay />}
       <article className="editor" hidden={preview !== undefined}>
         <input
           className="title"

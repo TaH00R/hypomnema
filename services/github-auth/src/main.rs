@@ -29,7 +29,7 @@ use crate::{
     config::Config,
     error::Error,
     github::{GitHub, Head, Repository, Tree},
-    input::{Blobs, Commit, Website, check_branch, check_oid, check_repository},
+    input::{Blob, Blobs, Commit, Website, check_branch, check_oid, check_repository},
     session::Sessions,
     site::Site,
 };
@@ -79,7 +79,10 @@ async fn main() {
         .route("/api/repositories/{owner}/{name}/head", get(head))
         .route("/api/repositories/{owner}/{name}/tree", get(tree))
         .route("/api/repositories/{owner}/{name}/files", post(files))
-        .route("/api/repositories/{owner}/{name}/blob", get(blob))
+        .route(
+            "/api/repositories/{owner}/{name}/blob",
+            get(blob).post(add_blob),
+        )
         .route("/api/repositories/{owner}/{name}/commits", post(commit))
         .route(
             "/api/repositories/{owner}/{name}/site",
@@ -269,6 +272,21 @@ async fn blob(
     check_oid(&id)?;
     let content = app.github.blob(&app.config, &token, &owner, &name, &id);
     Ok(Json(json!({ "content": content.await? })))
+}
+
+async fn add_blob(
+    State(app): Shared,
+    headers: HeaderMap,
+    Path((owner, name)): Path<(String, String)>,
+    Json(blob): Json<Blob>,
+) -> Result<Json<Value>, Error> {
+    let token = app.token(&headers)?;
+    check_repository(&owner, &name)?;
+    blob.check()?;
+    let new = app
+        .github
+        .add_blob(&app.config, &token, &owner, &name, &blob.content);
+    Ok(Json(json!({ "id": new.await? })))
 }
 
 async fn commit(

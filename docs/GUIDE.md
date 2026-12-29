@@ -19,11 +19,15 @@ there while you type. The course in these pictures is an example, and GitHub is 
    chapters. The **+** beside a chapter adds a page to it.
 2. Type. In an empty line, type `/` to insert something: a heading, list, checklist, table, code, equation, quote,
    divider, or a box such as a definition, theorem, proof, example, note, tip or warning.
-3. For a formula inside a sentence, type it between dollar signs: `$x^2$`.
+3. For a formula, choose **Formula** (in a sentence) or **Equation** (on its own line) and write it as it looks, with
+   buttons for fractions, roots and symbols. If you know LaTeX, type it between dollar signs, `$x^2$`, or press
+   **Edit as code**.
 4. To add a picture, choose **Picture** in the same menu, paste it, or drop it onto the page. Then describe it for
    people who cannot see it. Photos lose hidden details such as the place where they were taken.
-5. To link to a website or another lesson, select some text and press **Ctrl+K**.
-6. **Preview** shows the page as readers will see it.
+5. To add a video, choose **Video** and paste a YouTube or Vimeo link, or choose an MP4 or WebM file of up to 20 MB.
+   Readers' browsers contact YouTube or Vimeo only after a click.
+6. To link to a website or another lesson, select some text and press **Ctrl+K**.
+7. **Preview** shows the page as readers will see it.
 
 | Writing | Preview |
 | --- | --- |

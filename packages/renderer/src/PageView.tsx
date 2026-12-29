@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import { renderEquation } from "./equation";
 import type { FindImage } from "./images";
 import { isValidLink } from "./links";
+import { readVideoLink } from "./video";
 import { isEmpty, readSimulation, simulationHtml, type Simulation } from "./simulation";
 
 // Preview and published pages both come from here, so nothing in this file may depend on
@@ -19,6 +20,8 @@ interface Props {
   findPage?: FindPage;
   /** Without it, the descriptions of pictures are shown instead. */
   findImage?: FindImage;
+  /** Whether videos on other sites can play here. Otherwise they are links. */
+  canPlay?: boolean;
 }
 
 /** A page as readers see it. */
@@ -27,12 +30,13 @@ export function PageView({
   titled = true,
   findPage = () => undefined,
   findImage = () => undefined,
+  canPlay = false,
 }: Props) {
   return (
     <article className="hyp-page">
       {titled && <h1>{page.title}</h1>}
       {page.blocks.map((block, index) => (
-        <BlockView key={index} block={block} findPage={findPage} findImage={findImage} />
+        <BlockView key={index} block={block} findPage={findPage} findImage={findImage} canPlay={canPlay} />
       ))}
     </article>
   );
@@ -47,9 +51,10 @@ interface BlockProps {
   block: Block;
   findPage: FindPage;
   findImage: FindImage;
+  canPlay: boolean;
 }
 
-function BlockView({ block, findPage, findImage }: BlockProps) {
+function BlockView({ block, findPage, findImage, canPlay }: BlockProps) {
   const { id, type, version } = block;
   const data = isObject(block.data) ? block.data : {};
   if (version === 1) {
@@ -58,6 +63,12 @@ function BlockView({ block, findPage, findImage }: BlockProps) {
     }
     if (type === "image" && typeof data["file"] === "string") {
       return <Picture id={id} data={data} src={findImage(data["file"])} />;
+    }
+    if (type === "video") {
+      // Authors may not have chosen one yet.
+      if (data["file"] === undefined && data["url"] === undefined) return null;
+      const src = typeof data["file"] === "string" ? findImage(data["file"]) : undefined;
+      return <Video id={id} data={data} src={src} canPlay={canPlay} />;
     }
     if (type === "simulation") {
       const scene = readSimulation(data);
@@ -141,6 +152,55 @@ function Picture({ id, data, src }: { id: string; data: Fields; src: string | un
         <img src={src} alt={text("alt")} width={pixels("width")} height={pixels("height")} />
       ) : (
         <p className="hyp-unsupported">This picture is missing. {text("alt")}</p>
+      )}
+      {caption && <figcaption>{caption}</figcaption>}
+    </figure>
+  );
+}
+
+interface VideoProps {
+  id?: string;
+  data: Fields;
+  /** Of a file in the assets folder. */
+  src: string | undefined;
+  canPlay: boolean;
+}
+
+/** A video file, or a video on another site, which is asked for nothing before the reader opens it. */
+export function Video({ id, data, src, canPlay }: VideoProps) {
+  const text = (field: string) => (typeof data[field] === "string" ? data[field] : "");
+  const pixels = (field: string) => (typeof data[field] === "number" ? data[field] : undefined);
+  const caption = text("caption").trim();
+  const title = text("title").trim() || "Video";
+  const url = text("url");
+  const embed = readVideoLink(url);
+  return (
+    <figure id={id} className="hyp-video">
+      {src ? (
+        <video src={src} aria-label={title} width={pixels("width")} height={pixels("height")} controls playsInline preload="metadata" />
+      ) : embed && canPlay ? (
+        // Browsers do not load a lazy frame while it is folded away, so this needs no script.
+        <details className="hyp-embed">
+          <summary>
+            <span>{title}</span>
+            <small>Plays from {embed.site}</small>
+          </summary>
+          <iframe
+            src={embed.player}
+            title={title}
+            loading="lazy"
+            allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+          />
+        </details>
+      ) : isValidLink(url) ? (
+        <p className="hyp-video-link">
+          <a href={url}>{title}</a> ({embed?.site ?? "video"})
+        </p>
+      ) : (
+        <p className="hyp-unsupported">This video is missing. {title}</p>
       )}
       {caption && <figcaption>{caption}</figcaption>}
     </figure>

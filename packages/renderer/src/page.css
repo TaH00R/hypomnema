@@ -59,6 +59,26 @@ body { margin: 0; }
 .hyp-image[data-size="medium"] img { max-width: min(100%, 28rem); }
 .hyp-image figcaption { margin-top: 0.5rem; font-size: 0.9em; opacity: 0.8; }
 
+.hyp-video { margin: 1.5rem 0; }
+.hyp-video :is(video, iframe) { display: block; width: 100%; height: auto; max-height: 80vh; border: 0; border-radius: 6px; background: #000; }
+.hyp-video iframe { aspect-ratio: 16 / 9; }
+.hyp-video figcaption { margin-top: 0.5rem; font-size: 0.9em; text-align: center; opacity: 0.8; }
+.hyp-embed summary {
+  display: grid; place-content: center; justify-items: center; gap: 0.25rem; aspect-ratio: 16 / 9; max-height: 22rem; width: 100%;
+  padding: 1rem; border-radius: 6px; background: #1a1d21; color: #fff; text-align: center; cursor: pointer; list-style: none;
+}
+.hyp-embed summary::-webkit-details-marker { display: none; }
+.hyp-embed summary::before {
+  content: ""; width: 3.5rem; height: 3.5rem; margin-bottom: 0.5rem; border-radius: 50%;
+  background: #fff url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 6.5v11l9-5.5z" fill="%231a1d21"/></svg>') center / 100%;
+}
+.hyp-embed summary span { font-weight: 600; }
+.hyp-embed summary small { color: #c5cbd1; }
+.hyp-embed summary:hover { background: #262b31; }
+.hyp-embed summary:focus-visible { outline: 3px solid currentColor; outline-offset: -6px; }
+/* The player takes the button's place. */
+.hyp-embed[open] summary { display: none; }
+
 /* Wide tables scroll, so words need not be broken. */
 .hyp-page .hyp-table { overflow-wrap: normal; }
 .hyp-table { margin: 1.25rem 0; overflow-x: auto; }

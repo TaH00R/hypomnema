@@ -4,7 +4,7 @@ import type { FindImage } from "./images";
 import { PageView } from "./PageView";
 
 /** No scripts and no network: everything the page needs is inside the file. */
-const POLICY = "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:";
+const POLICY = "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; media-src data:";
 
 /**
  * Renders a complete page that needs no JavaScript. Gives the same text in Node and in a

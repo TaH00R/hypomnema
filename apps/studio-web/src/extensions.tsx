@@ -16,7 +16,7 @@ import { isValidLink, type Callout as CalloutKind } from "@hypomnema/renderer";
 import { readSimulation } from "@hypomnema/renderer/simulation";
 import StarterKit from "@tiptap/starter-kit";
 import { blockToNode, isBlockSource } from "./blocks";
-import { CalloutView, CodeView, EquationView, ImageView, OpaqueView } from "./BlockViews";
+import { CalloutView, CodeView, EquationView, ImageView, OpaqueView, VideoView } from "./BlockViews";
 import { InlineMathView } from "./InlineMathView";
 import { newId } from "./ids";
 import { SimulationView } from "./SimulationView";
@@ -35,6 +35,7 @@ const BLOCKS = [
   "horizontalRule",
   "equation",
   "image",
+  "video",
   "simulation",
   "opaque",
 ];
@@ -252,39 +253,55 @@ const Callout = Node.create({
 
 declare module "@tiptap/core" {
   interface Storage {
-    /** Set by the page editor. Stores picture files and puts them into the page. */
+    /** Set by the page editor. Stores picture and video files and puts them into the page. */
     image: { add?: (files: File[]) => void };
   }
 }
 
 const IMAGE = { file: "", alt: "", caption: "", size: "", width: null, height: null };
 
+const VIDEO = { file: "", url: "", title: "", caption: "", width: null, height: null };
+
+const Video = Node.create({
+  name: "video",
+  group: "block",
+  atom: true,
+  addAttributes: () => fieldsOf(VIDEO),
+  parseHTML: () => [{ tag: "div[data-video]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", { ...HTMLAttributes, "data-video": "" }],
+  addNodeView: () => ReactNodeViewRenderer(VideoView),
+});
+
+/** Keeps each field in an attribute such as `data-file`. Those that are `null` here are numbers. */
+const fieldsOf = (fields: Record<string, string | null>) =>
+  Object.fromEntries(
+    Object.entries(fields).map(([name, empty]) => [
+      name,
+      {
+        default: empty,
+        parseHTML: (e: HTMLElement) => {
+          const text = e.getAttribute(`data-${name}`);
+          return empty === null ? Number(text) || null : (text ?? "");
+        },
+        renderHTML: (attrs: Record<string, unknown>) => ({ [`data-${name}`]: attrs[name] }),
+      },
+    ]),
+  );
+
 const Image = Node.create({
   name: "image",
   group: "block",
   atom: true,
   addStorage: (): { add?: (files: File[]) => void } => ({}),
-  addAttributes() {
-    const attribute = (name: keyof typeof IMAGE) => ({
-      default: IMAGE[name],
-      parseHTML: (e: HTMLElement) => {
-        const text = e.getAttribute(`data-${name}`);
-        return IMAGE[name] === null ? Number(text) || null : (text ?? "");
-      },
-      renderHTML: (attrs: Record<string, unknown>) => ({ [`data-${name}`]: attrs[name] }),
-    });
-    return Object.fromEntries(
-      (Object.keys(IMAGE) as (keyof typeof IMAGE)[]).map((name) => [name, attribute(name)]),
-    );
-  },
+  addAttributes: () => fieldsOf(IMAGE),
   // Not `<img>`: a pasted one is on another website and not among our files.
-  parseHTML: () => [{ tag: "div[data-file]" }],
+  parseHTML: () => [{ tag: "div[data-file]:not([data-video])" }],
   renderHTML: ({ HTMLAttributes }) => ["div", HTMLAttributes],
   addNodeView: () => ReactNodeViewRenderer(ImageView),
   addProseMirrorPlugins() {
     const { storage } = this;
     const add = (data: DataTransfer | null) => {
-      const files = [...(data?.files ?? [])].filter(({ type }) => type.startsWith("image/"));
+      const files = [...(data?.files ?? [])].filter(({ type }) => /^(image|video)\//.test(type));
       // Text programs add a picture of the text that they copy.
       if (files.length === 0 || data!.getData("text/plain")) return false;
       storage.add?.(files);
@@ -383,6 +400,7 @@ export const extensions = [
   BlockClipboard,
   Equation,
   Image,
+  Video,
   Simulation,
   InlineMath,
   Opaque,
