@@ -234,6 +234,10 @@ dialog label { display: grid; gap: 0.25rem; margin-bottom: 0.9rem; font-size: 0.
 dialog :is(label input:not([type="radio"]), select, textarea) { width: 100%; font-weight: 400; }
 dialog ul { margin: 0 0 0.75rem; padding-left: 1.25rem; overflow-wrap: anywhere; font-size: 0.875rem; }
 dialog .changes { max-height: 30vh; padding: 0.5rem 0.75rem; overflow-y: auto; list-style: none; border: 1px solid var(--line); border-radius: 6px; }
+dialog:has(.versions) { width: min(60rem, 94vw); max-width: none; }
+.versions { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1rem; margin-bottom: 0.75rem; }
+.versions > * { height: min(60vh, 34rem); max-height: none; margin: 0; overflow-y: auto; }
+.versions section { padding: 0 1rem; border: 1px solid var(--line); border-radius: 6px; }
 dialog .actions { flex-direction: row-reverse; margin-top: 1.25rem; }
 dialog .actions .danger { margin-right: auto; }
 .confirm { margin-top: 1rem; padding: 0.75rem; border: 1px solid var(--error); border-radius: 8px; }
@@ -249,6 +253,8 @@ dialog legend { padding: 0 0.25rem; font-size: 0.875rem; font-weight: 550; }
 .choices .tag { margin-left: auto; flex: none; color: var(--muted); font-size: 0.75rem; }
 
 @media (max-width: 48rem) {
+  .versions { grid-template-columns: minmax(0, 1fr); }
+  .versions > fieldset { height: 9rem; }
   .studio { grid-template-columns: minmax(0, 1fr); }
   .show-nav { display: inline-flex; }
   nav {

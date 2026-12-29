@@ -81,7 +81,7 @@ test("lessons are saved beside existing work, which is never touched", async ({ 
 
   await page.getByRole("button", { name: "Settings for Vectors" }).click();
   await press(page, "Delete…");
-  await press(page, "Delete for good");
+  await press(page, "Delete");
   await save(page);
   await expect(dialog(page).getByRole("listitem")).toHaveText([`Deleted: ${PAGE}`, "Changed: hypomnema.config.json"]);
   await press(page, "Save to GitHub");

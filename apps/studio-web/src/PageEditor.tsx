@@ -10,6 +10,7 @@ import {
   Ellipsis,
   Eye,
   FileDown,
+  History,
   Italic,
   Radical,
   LoaderCircle,
@@ -43,9 +44,10 @@ interface Props {
   onSaved: (renamed: boolean) => void;
   /** Receives a function that saves pending work; call it before leaving the page. */
   onReady: (flush: () => Promise<boolean>) => void;
+  onHistory: () => void;
 }
 
-export function PageEditor({ stored, lead, onSaved, onReady }: Props) {
+export function PageEditor({ stored, lead, onSaved, onReady, onHistory }: Props) {
   const parts = useMemo(() => splitPage(stored.source), []);
   const [title, setTitle] = useState(stored.title);
   const [source, setSource] = useState(stored.source);
@@ -173,6 +175,9 @@ export function PageEditor({ stored, lead, onSaved, onReady }: Props) {
           <Eye aria-hidden /> Preview
         </button>
         <Menu label="Page menu" icon={<Ellipsis aria-hidden />}>
+          <button className="quiet" onClick={onHistory}>
+            <History aria-hidden /> Earlier versions
+          </button>
           <button className="quiet" onClick={() => void exportWebPage()}>
             <CodeXml aria-hidden /> Save as web page
           </button>

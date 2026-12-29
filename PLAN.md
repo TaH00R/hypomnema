@@ -84,9 +84,11 @@ preferred technology fails its check, change it now.
 - [ ] **P1.10 Publish** (basic part of Phase 5). Put the site on GitHub Pages after a review. *Check:* nothing is
       published without confirmation; a second publish updates the site; the source branch is not touched.
       *Code done; tick after a real publish from the studio.*
-- [ ] **P1.5 Backup.** Export and import a whole project as a file. *Check:* export → import gives equal content.
+- [x] **P1.5 Backup.** Export and import a whole project as a file. *Check:* export → import gives equal content.
 - [ ] **P1.6 Revisions and recovery.** Checkpoints, restore, storage-full handling, migrations. *Check:* kill the app
       mid-edit and recover; a full disk gives a clear message and loses nothing; a v0 fixture migrates.
+      *Done except the last point: page format 1 is the first one, so there is nothing to migrate from yet. The
+      browser database of the first studio does migrate.*
 - [ ] **P1.7 Real folders on desktop.** Atomic writes, outside changes noticed. *Check:* kill the app mid-save and
       the file is intact; an outside edit is never overwritten silently.
 - [ ] **P1.8 Markdown.** Convert `.md` files to lessons. *Check:* originals stay and unsupported parts are reported.

@@ -16,7 +16,7 @@ interface DialogProps {
   onSubmit: () => Promise<boolean | void>;
   onClose: () => void;
   /** Adds a delete button that asks once more. */
-  remove?: { warning: string; onRemove: () => Promise<void> };
+  remove?: { warning: string; button: string; onRemove: () => Promise<void> };
   children: ReactNode;
 }
 
@@ -76,7 +76,7 @@ export function Dialog({ title, action, cancel = "Cancel", ready = true, onSubmi
         </div>
         {remove && asking && (
           <div role="group" aria-label="Confirm deletion" className="confirm">
-            <p>{remove.warning} This cannot be undone.</p>
+            <p>{remove.warning}</p>
             <button
               type="button"
               className="danger"
@@ -84,7 +84,7 @@ export function Dialog({ title, action, cancel = "Cancel", ready = true, onSubmi
               disabled={busy}
               onClick={() => void run(remove.onRemove)}
             >
-              Delete for good
+              {remove.button}
             </button>
           </div>
         )}
@@ -203,8 +203,8 @@ export function ItemDialog({ project, item, onEdit, onClose }: ItemProps) {
   const pages = flatten(item.children).filter(({ item }) => item.kind === "page").length;
   const warning =
     item.kind === "page"
-      ? `Delete “${item.title}”?`
-      : `Delete “${item.title}” and everything in its folder (${pages} ${pages === 1 ? "page" : "pages"})?`;
+      ? `Delete “${item.title}”? You can bring it back from “Deleted pages” in the workspace menu.`
+      : `Delete “${item.title}” and everything in its folder (${pages} ${pages === 1 ? "page" : "pages"})? You can bring pages back from “Deleted pages” in the workspace menu.`;
 
   return (
     <Dialog
@@ -212,7 +212,7 @@ export function ItemDialog({ project, item, onEdit, onClose }: ItemProps) {
       action="Save"
       onSubmit={submit}
       onClose={onClose}
-      remove={{ warning, onRemove: () => onEdit({ type: "remove", path: item.path }) }}
+      remove={{ warning, button: "Delete", onRemove: () => onEdit({ type: "remove", path: item.path }) }}
     >
       {item.kind === "module" && (
         <>
@@ -277,7 +277,11 @@ export function WorkspaceDialog({ title: old, onSave, onRemove, onClose }: Works
       onSubmit={() => onSave(title)}
       onClose={onClose}
       {...(onRemove && {
-        remove: { warning: `Delete “${old}” with all its pages?`, onRemove },
+        remove: {
+          warning: `Delete “${old}” with all its pages and their history? This cannot be undone.`,
+          button: "Delete for good",
+          onRemove,
+        },
       })}
     >
       <NameField value={title} onChange={setTitle} />

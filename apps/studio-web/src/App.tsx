@@ -8,24 +8,30 @@ import {
   type Project,
 } from "@hypomnema/core";
 import {
+  Archive,
+  ArchiveRestore,
   ChevronRight,
   Ellipsis,
   FilePlus,
+  FileUp,
   FolderDown,
   FolderPlus,
   FolderSync,
-  FileUp,
   Globe,
   PanelLeft,
   Plus,
   Settings,
+  Trash2,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AppearanceMenu } from "./appearance";
 import { errorText } from "./autosave";
+import { packBackup, unpackBackup } from "./backup";
 import { ItemDialog, NewItemDialog, WorkspaceDialog } from "./dialogs";
+import { download } from "./download";
 import { brokerUrl } from "./github";
 import { GitHubDialog, takeReturnAddress } from "./GitHubDialog";
+import { DeletedDialog, PageHistoryDialog } from "./HistoryDialogs";
 import { Menu } from "./Menu";
 import { PageEditor, type OpenPage } from "./PageEditor";
 import {
@@ -35,6 +41,7 @@ import {
   getFile,
   getLink,
   listWorkspaces,
+  openBackup,
   prepare,
   readFiles,
   saveFile,
@@ -51,7 +58,8 @@ type Open =
   | { kind: "damaged"; path: string; source: string; reason: string };
 
 type DialogState =
-  | { kind: "newPage" | "newChapter" | "newWorkspace" | "workspace" | "saveToGitHub" | "openFromGitHub" }
+  | { kind: "newPage" | "newChapter" | "newWorkspace" | "workspace" | "deleted" | "saveToGitHub" | "openFromGitHub" }
+  | { kind: "history"; page: OpenPage }
   | { kind: "item"; item: Item };
 
 export function App() {
@@ -71,6 +79,7 @@ export function App() {
   const [navOpen, setNavOpen] = useState(false);
   const flush = useRef<() => Promise<boolean>>(async () => true);
   const openings = useRef(0);
+  const backupInput = useRef<HTMLInputElement>(null);
   /** The workspace on screen, for work that finishes after a switch. */
   const shown = useRef("");
   const currentPath =
@@ -203,10 +212,28 @@ export function App() {
       const stored = await getFile(workspace, existing.path);
       if (stored && stored.source !== source) {
         if (!confirm(`Replace your saved copy of “${existing.title}”?`)) return;
-        await saveFile(workspace, existing.path, source, stored.revision);
+        await saveFile(workspace, existing.path, source, stored.revision, true);
         await refresh(workspace);
       }
       await showPage(workspace, existing.path);
+    });
+
+  const downloadBackup = () =>
+    leaveTo(async () => {
+      const files = await readFiles(workspace);
+      const name = title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "workspace";
+      const day = new Date().toLocaleDateString("sv");
+      download(`${name}-backup-${day}.zip`, "application/zip", packBackup(files));
+    });
+
+  const openBackupFile = (file: File) =>
+    leaveTo(async () => {
+      const { files, ignored } = unpackBackup(new Uint8Array(await file.arrayBuffer()));
+      await showWorkspace(await openBackup(files));
+      if (ignored.length > 0) {
+        const names = ignored.slice(0, 3).join(", ") + (ignored.length > 3 ? ", …" : "");
+        setError(`The backup was opened. Files that do not belong to a workspace were left out: ${names}`);
+      }
     });
 
   if (!workspaces) return <p className="loading">{error ?? "Loading…"}</p>;
@@ -325,10 +352,31 @@ export function App() {
                 <FolderDown aria-hidden /> Open from GitHub
               </button>
             )}
+            <button className="quiet" onClick={downloadBackup}>
+              <Archive aria-hidden /> Download backup
+            </button>
+            <button className="quiet" onClick={() => backupInput.current?.click()}>
+              <ArchiveRestore aria-hidden /> Open backup…
+            </button>
+            <button className="quiet" onClick={() => openDialog({ kind: "deleted" })}>
+              <Trash2 aria-hidden /> Deleted pages
+            </button>
             <button className="quiet" onClick={() => openDialog({ kind: "workspace" })}>
               <Settings aria-hidden /> Workspace settings
             </button>
           </Menu>
+          <input
+            ref={backupInput}
+            type="file"
+            accept=".zip"
+            hidden
+            aria-label="Open backup"
+            onChange={(event) => {
+              const [file] = event.target.files ?? [];
+              event.target.value = "";
+              if (file) openBackupFile(file);
+            }}
+          />
         </div>
         {project && (
           <div className="row tools">
@@ -449,6 +497,7 @@ export function App() {
             key={current.opening}
             stored={current.page}
             onReady={(save) => (flush.current = save)}
+            onHistory={() => leaveTo(async () => openDialog({ kind: "history", page: current.page }))}
             lead={lead}
             onSaved={(renamed) => {
               if (renamed || remote) {
@@ -487,6 +536,29 @@ export function App() {
             closeDialog();
             void refresh(workspace).catch((error) => setError(errorText(error)));
           }}
+        />
+      )}
+      {dialog?.kind === "history" && (
+        <PageHistoryDialog
+          key={dialog.opening}
+          workspace={workspace}
+          page={dialog.page}
+          onRestored={async () => {
+            await refresh(workspace);
+            await showPage(workspace, dialog.page.path);
+          }}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.kind === "deleted" && (
+        <DeletedDialog
+          key={dialog.opening}
+          workspace={workspace}
+          onRestored={async (id) => {
+            if (await mayLeave()) await showChanges(id);
+            else await refresh(workspace);
+          }}
+          onClose={closeDialog}
         />
       )}
       {dialog?.kind === "newWorkspace" && (

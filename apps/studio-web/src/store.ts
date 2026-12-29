@@ -2,6 +2,8 @@ import {
   CONFIG_FILE,
   editProject,
   newProject,
+  parsePage,
+  toCanonicalJson,
   type Change,
   type Edit,
   type Files,
@@ -19,7 +21,28 @@ export interface StoredFile {
   source: string;
   /** Goes up with every save, so a stale tab cannot overwrite newer work. */
   revision: number;
+  /** When, in milliseconds. Missing in files from before this was stored. */
+  saved?: number;
 }
+
+/** What a page was before it was changed or deleted. */
+interface Version {
+  workspace: string;
+  /** The page's ID, which stays the same when it moves. Its path if it is damaged. */
+  page: string;
+  title: string;
+  source: string;
+  /** When this source was saved. */
+  saved: number;
+  /** When it was replaced or deleted. */
+  kept: number;
+  deleted: boolean;
+}
+export type OldVersion = Version & { key: number };
+
+/** While someone keeps writing, there is one version for each such time. */
+const VERSION_EVERY = 10 * 60 * 1000;
+const MAX_VERSIONS = 50;
 
 /** `id` is only for this browser: the same project may be opened twice. */
 export interface Workspace {
@@ -33,18 +56,23 @@ interface Schema extends DBSchema {
   pages: { key: string; value: { id: string; title: string; source: string; revision: number } };
   workspaces: { key: string; value: Workspace };
   files: { key: [string, string]; value: StoredFile };
+  versions: { key: number; value: Version; indexes: { page: [string, string, number] } };
 }
 
-const STORES = ["pages", "workspaces", "files"] as const;
+const STORES = ["pages", "workspaces", "files", "versions"] as const;
 type Write = IDBPTransaction<Schema, typeof STORES, "readwrite">;
 
 const STANDARD: Folders = { content: "content", simulations: "simulations", assets: "assets" };
 
-const db = openDB<Schema>("hypomnema", 2, {
+const db = openDB<Schema>("hypomnema", 3, {
   upgrade(database, from) {
     if (from < 1) database.createObjectStore("pages", { keyPath: "id" });
-    database.createObjectStore("workspaces", { keyPath: "id" });
-    database.createObjectStore("files", { keyPath: ["workspace", "path"] });
+    if (from < 2) {
+      database.createObjectStore("workspaces", { keyPath: "id" });
+      database.createObjectStore("files", { keyPath: ["workspace", "path"] });
+    }
+    const versions = database.createObjectStore("versions", { autoIncrement: true });
+    versions.createIndex("page", ["workspace", "page", "kept"]);
   },
   blocked: () => alert("Close the other HYPOMNEMA tabs to finish updating."),
   // Lets a newer version in another tab update; saving here then fails with a message.
@@ -54,6 +82,14 @@ const db = openDB<Schema>("hypomnema", 2, {
 export class StaleFileError extends Error {
   constructor() {
     super("this page was changed in another tab. Export your version, then reload.");
+  }
+}
+
+export class StorageFullError extends Error {
+  constructor() {
+    super(
+      "this device has no space left. Keep this tab open, make space, then change something to save again.",
+    );
   }
 }
 
@@ -74,6 +110,8 @@ async function write<T>(action: (tx: Write) => Promise<T>): Promise<T> {
     } catch {
       // The browser has already ended it, for example because the disk is full.
     }
+    const cause = error instanceof DOMException && error.name === "AbortError" ? tx.error : error;
+    if (cause instanceof DOMException && cause.name === "QuotaExceededError") throw new StorageFullError();
     throw error;
   }
 }
@@ -81,16 +119,114 @@ async function write<T>(action: (tx: Write) => Promise<T>): Promise<T> {
 const toFiles = (stored: StoredFile[]): Files =>
   Object.fromEntries(stored.map(({ path, source }) => [path, source]));
 
-async function store(tx: Write, workspace: string, changes: Change[]) {
+/** `keepAll`: every replaced page becomes a version, however recent the last one is. */
+async function store(tx: Write, workspace: string, changes: Change[], keepAll = false) {
   const files = tx.objectStore("files");
+  // A page that is also written somewhere has only moved.
+  const written = new Set(
+    changes.map(({ path, source }) => (source === null ? undefined : describe(path, source).page)),
+  );
   for (const { path, source } of changes) {
+    const old = await files.get([workspace, path]);
     if (source === null) {
+      if (old && !written.has(describe(path, old.source).page)) await keep(tx, old, "deleted");
       await files.delete([workspace, path]);
     } else {
-      const revision = ((await files.get([workspace, path]))?.revision ?? 0) + 1;
-      await files.put({ workspace, path, source, revision });
+      if (old && old.source !== source) await keep(tx, old, keepAll ? "always" : "sometimes");
+      const revision = (old?.revision ?? 0) + 1;
+      await files.put({ workspace, path, source, revision, saved: Date.now() });
     }
   }
+}
+
+function describe(path: string, source: string): { page: string; title: string } {
+  try {
+    const { id, title } = parsePage(source);
+    return { page: id, title };
+  } catch {
+    return { page: path, title: path };
+  }
+}
+
+const versionsOf = (workspace: string, page: string) =>
+  IDBKeyRange.bound([workspace, page], [workspace, page, []]);
+
+/** Keeps `old`, which is about to be replaced or deleted. */
+async function keep(tx: Write, old: StoredFile, how: "sometimes" | "always" | "deleted") {
+  const { workspace, path, source } = old;
+  if (!path.endsWith(".page.json")) return;
+  const now = Date.now();
+  const { page, title } = describe(path, source);
+  const versions = tx.objectStore("versions");
+  const range = versionsOf(workspace, page);
+  const last = (await versions.index("page").openCursor(range, "prev"))?.value;
+  if (how === "sometimes" && last && now - last.kept < VERSION_EVERY) return;
+  if (how !== "deleted" && last?.source === source) return;
+  const saved = old.saved ?? now;
+  await versions.add({ workspace, page, title, source, saved, kept: now, deleted: how === "deleted" });
+  const keys = await versions.index("page").getAllKeys(range);
+  for (const key of keys.slice(0, -MAX_VERSIONS)) await versions.delete(key);
+}
+
+async function readVersions(range: IDBKeyRange): Promise<OldVersion[]> {
+  const index = (await db).transaction("versions").store.index("page");
+  const found: OldVersion[] = [];
+  for await (const { primaryKey, value } of index.iterate(range, "prev")) {
+    found.push({ ...value, key: primaryKey });
+  }
+  return found;
+}
+
+/** Newest first. */
+export const listVersions = (workspace: string, page: string) =>
+  readVersions(versionsOf(workspace, page));
+
+/** Pages that were deleted and are still gone, the last one first. */
+export async function listDeleted(workspace: string): Promise<OldVersion[]> {
+  const files = await readFiles(workspace);
+  const seen = new Set(Object.entries(files).map(([path, source]) => describe(path, source).page));
+  const deleted = (await readVersions(inside(workspace))).filter((version) => {
+    if (!version.deleted || seen.has(version.page)) return false;
+    seen.add(version.page);
+    return true;
+  });
+  return deleted.sort((a, b) => b.kept - a.kept);
+}
+
+/** Brings back title and content. The address and who can see the page stay as they are now. */
+export const restoreVersion = (workspace: string, path: string, version: OldVersion) =>
+  write(async (tx) => {
+    const current = await tx.objectStore("files").get([workspace, path]);
+    if (!current) throw new Error("this page was moved or deleted in another tab.");
+    const { visibility, slug } = JSON.parse(current.source) as Record<string, unknown>;
+    const restored = { ...(JSON.parse(version.source) as object), visibility, slug };
+    const source = toCanonicalJson(JSON.stringify(restored));
+    await store(tx, workspace, [{ path, source }], true);
+  });
+
+/** Adds a deleted page at the top level, private. Returns its ID. */
+export const restoreDeleted = (workspace: string, version: OldVersion) =>
+  write(async (tx) => {
+    const files = toFiles(await tx.objectStore("files").getAll(inside(workspace)));
+    let changes: Change[];
+    if (version.page.endsWith(".page.json")) {
+      // Damaged, so it goes back unread to where it was.
+      if (version.page in files) throw new Error("there is another page in its place now.");
+      changes = [{ path: version.page, source: version.source }];
+    } else {
+      const page = { ...(JSON.parse(version.source) as object), visibility: "private" };
+      const source = toCanonicalJson(JSON.stringify(page));
+      changes = editProject(files, { type: "addPage", source, parent: null });
+    }
+    await store(tx, workspace, changes);
+    return version.page;
+  });
+
+export const clearHistory = (workspace: string) => write((tx) => deleteVersions(tx, workspace));
+
+async function deleteVersions(tx: Write, workspace: string) {
+  const versions = tx.objectStore("versions");
+  for (const key of await versions.index("page").getAllKeys(inside(workspace))) await versions.delete(key);
 }
 
 function applyTo(files: Files, changes: Change[]) {
@@ -167,6 +303,7 @@ export const deleteWorkspace = (id: string) =>
   write(async (tx) => {
     await tx.objectStore("workspaces").delete(id);
     await tx.objectStore("files").delete(inside(id));
+    await deleteVersions(tx, id);
   });
 
 export const readFiles = async (workspace: string) =>
@@ -183,12 +320,18 @@ export const editWorkspace = (workspace: string, edit: Edit) =>
   });
 
 /** Saves an existing file if `expected` is still its revision; returns the new revision. */
-export const saveFile = (workspace: string, path: string, source: string, expected: number) =>
+export const saveFile = (
+  workspace: string,
+  path: string,
+  source: string,
+  expected: number,
+  keepOld = false,
+) =>
   write(async (tx) => {
     const files = tx.objectStore("files");
     const current = await files.get([workspace, path]);
     if (current?.revision !== expected) throw new StaleFileError();
-    await files.put({ ...current, source, revision: expected + 1 });
+    await store(tx, workspace, [{ path, source }], keepOld);
     return expected + 1;
   });
 
@@ -210,7 +353,7 @@ export const applyRemote = (workspace: string, compared: Files, changes: Change[
     if (diff(compared, files).length > 0) {
       throw new Error("the workspace was changed in another tab. Please start again.");
     }
-    await store(tx, workspace, changes);
+    await store(tx, workspace, changes, true);
     await tx.objectStore("workspaces").put({ id: workspace, link });
   });
 
@@ -220,6 +363,16 @@ export async function openRemote(link: Link): Promise<string> {
   await write(async (tx) => {
     await tx.objectStore("workspaces").put({ id, link });
     await store(tx, id, diff({}, link.base));
+  });
+  return id;
+}
+
+/** Creates a workspace from a backup, beside those that are already here. */
+export async function openBackup(files: Files): Promise<string> {
+  const id = newId("w");
+  await write(async (tx) => {
+    await tx.objectStore("workspaces").put({ id });
+    await store(tx, id, diff({}, files));
   });
   return id;
 }

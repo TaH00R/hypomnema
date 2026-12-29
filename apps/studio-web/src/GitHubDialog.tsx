@@ -350,7 +350,7 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
                       {path in step.mine ? "Mine" : "Mine (deleted)"}; GitHub’s stays in its history
                     </option>
                     <option value="theirs">
-                      {source === null ? "GitHub’s (deleted)" : "GitHub’s"}; my changes to it are lost
+                      {source === null ? "GitHub’s (deleted)" : "GitHub’s"}; mine moves to the earlier versions
                     </option>
                   </select>
                 </label>

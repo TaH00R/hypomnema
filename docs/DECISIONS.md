@@ -205,6 +205,19 @@ Pages serves. Checked against GitHub's REST docs for Git trees, commits, refs an
   website is still stored and the studio explains the three clicks on GitHub.
 - **Removed pages stay in the branch's history.** The review says so.
 
+### D19. Backup and earlier versions (2026-12-29)
+- **A backup is a ZIP of the workspace's files in their folders,** exactly as stored, so it can also be read without
+  HYPOMNEMA. It leaves out the history and the GitHub connection.
+- **Opening a backup always makes a new workspace** and never changes an existing one. Its size is checked before
+  unpacking. Files outside the project's folders are left out, and the studio names them.
+- **A page's old source is kept in the same transaction that replaces it:** when a deletion, GitHub or an opened file
+  replaces it, and at most every ten minutes while someone writes. Versions belong to the page's ID, so moving a page
+  keeps them. The last 50 are kept, in this browser only.
+- **Restoring brings back title and content.** Address and visibility stay as they are, and deleted pages come back
+  private, so restoring can never publish anything.
+- **A full disk stops saving and says so.** Nothing is deleted to make room; the author can erase the history. The
+  tests imitate the browser's error, because Chromium ignores a reduced quota in test windows.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

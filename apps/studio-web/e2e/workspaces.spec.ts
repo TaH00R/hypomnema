@@ -84,7 +84,7 @@ test("chapters and pages can be arranged with the keyboard alone", async ({ page
   await press("Enter");
   await expect(dialog(page)).toContainText("everything in its folder (1 page)");
   expect(await outline(page)).toHaveLength(3);
-  await expect(dialog(page).getByRole("button", { name: "Delete for good" })).toBeFocused();
+  await expect(dialog(page).getByRole("button", { name: "Delete", exact: true })).toBeFocused();
   await press("Enter");
   await expect.poll(() => outline(page)).toEqual(["Vectors"]);
   await expect(page.getByText("Create a page or open one")).toBeVisible();
