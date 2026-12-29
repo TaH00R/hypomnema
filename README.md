@@ -74,6 +74,7 @@ the callback URL `http://localhost:8787/callback` and *Contents: read and write*
 ```text
 apps/studio-native/ desktop and Android shell around the web studio
 apps/studio-web/   the browser editor
+crates/document/   project tree, structural edits, layout detection
 crates/math/       math expressions with exact derivatives
 crates/schema/     source format: types, canonical JSON, validation
 crates/simulation/ bounded, repeatable simulation graphs

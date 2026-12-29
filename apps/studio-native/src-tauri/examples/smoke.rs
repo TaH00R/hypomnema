@@ -14,12 +14,16 @@ use tauri::Manager;
 const WRITE: &str = r#"(() => {
     const button = (name) => [...document.querySelectorAll("button")].find((b) => b.textContent === name);
     const editor = document.querySelector(".tiptap");
+    const name = document.querySelector("dialog input");
+    if (!editor && name && !window.named) {
+        window.named = true;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(name, TITLE);
+        name.dispatchEvent(new Event("input", { bubbles: true }));
+        setTimeout(() => name.form.requestSubmit(), 100);
+    }
     if (!editor) { if (!window.clicked && button("New page")) { window.clicked = true; button("New page").click(); } return ""; }
     if (!window.typed) {
         window.typed = true;
-        const title = document.querySelector(".title");
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(title, TITLE);
-        title.dispatchEvent(new Event("input", { bubbles: true }));
         editor.editor.commands.insertContent([
             { type: "paragraph", content: [{ type: "text", text: "Written natively" }] },
             { type: "equation", attrs: { latex: "a^2 + b^2" } },

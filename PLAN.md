@@ -71,7 +71,7 @@ preferred technology fails its check, change it now.
       native and browser agree.
 - [x] **P1.2 Layout detection** (D7). *Check:* fixtures for an empty repo, an existing project, a code repo and a
       notes repo each give the expected suggestion.
-- [ ] **P1.3 Workspaces in the web studio.** Several workspaces, chapters, moving, renaming, deleting. *Check:* works
+- [x] **P1.3 Workspaces in the web studio.** Several workspaces, chapters, moving, renaming, deleting. *Check:* works
       by keyboard; pages saved by the Phase 0 editor appear in a workspace unchanged.
 - [ ] **P1.4 Save to GitHub, basic** (moved up from Phase 5). Connect, pick a repository, confirm the layout, review
       the changed files, commit; open a workspace from a repository. *Check:* a stale branch is refused without

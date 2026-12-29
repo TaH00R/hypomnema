@@ -1,0 +1,254 @@
+import type { Edit, Item, Project } from "@hypomnema/core";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { errorText } from "./autosave";
+import { newId } from "./ids";
+import { findItem, flatten, parentOf } from "./tree";
+
+interface DialogProps {
+  title: string;
+  action: string;
+  onSubmit: () => Promise<void>;
+  onClose: () => void;
+  /** Adds a delete button that asks once more. */
+  remove?: { warning: string; onRemove: () => Promise<void> };
+  children: ReactNode;
+}
+
+/** A form in a modal window. Stays open and says why if its action fails. */
+function Dialog({ title, action, onSubmit, onClose, remove, children }: DialogProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  const [error, setError] = useState<string>();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+
+  const run = async (action: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      setError(undefined);
+      await action();
+      // Closing it ourselves gives focus back to the button that opened it.
+      ref.current?.close();
+    } catch (error) {
+      setError(errorText(error));
+      setBusy(false);
+    }
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void run(onSubmit);
+  };
+
+  return (
+    <dialog ref={ref} aria-labelledby={heading} onClose={onClose}>
+      <form onSubmit={submit}>
+        <h2 id={heading}>{title}</h2>
+        {children}
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        <div className="actions">
+          <button type="submit" disabled={busy}>
+            {action}
+          </button>
+          <button type="button" onClick={() => ref.current?.close()}>
+            Cancel
+          </button>
+          {remove && !asking && (
+            <button type="button" className="danger" onClick={() => setAsking(true)}>
+              Delete…
+            </button>
+          )}
+        </div>
+        {remove && asking && (
+          <div role="group" aria-label="Confirm deletion">
+            <p>{remove.warning} This cannot be undone.</p>
+            <button
+              type="button"
+              className="danger"
+              autoFocus
+              disabled={busy}
+              onClick={() => void run(remove.onRemove)}
+            >
+              Delete for good
+            </button>
+          </div>
+        )}
+      </form>
+    </dialog>
+  );
+}
+
+function NameField({ value, onChange }: { value: string; onChange: (name: string) => void }) {
+  return (
+    <label>
+      Name
+      <input required autoFocus value={value} onChange={(event) => onChange(event.target.value)} />
+    </label>
+  );
+}
+
+interface ChapterFieldProps {
+  project: Project;
+  value: string | null;
+  onChange: (folder: string | null) => void;
+  /** A chapter that cannot be chosen, together with everything in it. */
+  except?: string;
+}
+
+function ChapterField({ project, value, onChange, except }: ChapterFieldProps) {
+  const allowed = ({ item }: { item: Item }) =>
+    // Without an ID its `_module.json` is missing or damaged, so it cannot keep an order.
+    item.kind === "module" && item.id !== null && !`${item.path}/`.startsWith(`${except}/`);
+  return (
+    <label>
+      Chapter
+      <select value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
+        <option value="">None (top level)</option>
+        {flatten(project.children)
+          .filter(allowed)
+          .map(({ item, depth }) => (
+            <option key={item.path} value={item.path}>
+              {"– ".repeat(depth) + item.title}
+            </option>
+          ))}
+      </select>
+    </label>
+  );
+}
+
+type Apply = (edit: Edit, id?: string) => Promise<void>;
+
+interface NewItemProps {
+  kind: "page" | "module";
+  project: Project;
+  /** Chapter to suggest. */
+  parent: string | null;
+  onEdit: Apply;
+  onClose: () => void;
+}
+
+export function NewItemDialog({ kind, project, parent: suggested, onEdit, onClose }: NewItemProps) {
+  const [title, setTitle] = useState("");
+  const [parent, setParent] = useState(() =>
+    findItem(project, (item) => item.path === suggested && item.id !== null) ? suggested : null,
+  );
+  const submit = () => {
+    if (kind === "module") return onEdit({ type: "newModule", id: newId("m"), title, parent });
+    const id = newId("p");
+    return onEdit({ type: "newPage", id, title, parent }, id);
+  };
+  return (
+    <Dialog
+      title={kind === "page" ? "New page" : "New chapter"}
+      action="Create"
+      onSubmit={submit}
+      onClose={onClose}
+    >
+      <NameField value={title} onChange={setTitle} />
+      <ChapterField project={project} value={parent} onChange={setParent} />
+    </Dialog>
+  );
+}
+
+interface ItemProps {
+  project: Project;
+  item: Item;
+  onEdit: Apply;
+  onClose: () => void;
+}
+
+/** Renames, moves or deletes a page or chapter. */
+export function ItemDialog({ project, item, onEdit, onClose }: ItemProps) {
+  const siblingsIn = (folder: string | null) => {
+    const items = folder
+      ? (findItem(project, (item) => item.path === folder)?.children ?? [])
+      : project.children;
+    return items.filter((item) => item.id !== null);
+  };
+  const oldParent = parentOf(project, item.path);
+  const oldIndex = Math.max(0, siblingsIn(oldParent).findIndex(({ path }) => path === item.path));
+  const [title, setTitle] = useState(item.title);
+  const [parent, setParent] = useState(oldParent);
+  const [index, setIndex] = useState(oldIndex);
+  const others = siblingsIn(parent).filter(({ path }) => path !== item.path);
+
+  const submit = async () => {
+    if (item.kind === "module" && (title !== item.title || item.id === null)) {
+      await onEdit({ type: "renameModule", path: item.path, title, id: newId("m") });
+    }
+    if (parent !== oldParent || index !== oldIndex) {
+      await onEdit({ type: "move", path: item.path, parent, index });
+    }
+  };
+  const pages = flatten(item.children).filter(({ item }) => item.kind === "page").length;
+  const warning =
+    item.kind === "page"
+      ? `Delete “${item.title}”?`
+      : `Delete “${item.title}” and everything in its folder (${pages} ${pages === 1 ? "page" : "pages"})?`;
+
+  return (
+    <Dialog
+      title={item.title}
+      action="Save"
+      onSubmit={submit}
+      onClose={onClose}
+      remove={{ warning, onRemove: () => onEdit({ type: "remove", path: item.path }) }}
+    >
+      {item.kind === "module" && <NameField value={title} onChange={setTitle} />}
+      <ChapterField
+        project={project}
+        value={parent}
+        except={item.path}
+        onChange={(folder) => {
+          setParent(folder);
+          setIndex(folder === oldParent ? oldIndex : siblingsIn(folder).length);
+        }}
+      />
+      {item.id !== null && (
+        <label>
+          Position
+          <select value={index} onChange={(event) => setIndex(Number(event.target.value))}>
+            <option value={0}>First</option>
+            {others.map((other, i) => (
+              <option key={other.path} value={i + 1}>
+                After {other.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </Dialog>
+  );
+}
+
+interface WorkspaceProps {
+  /** `undefined` for a new workspace. */
+  title?: string;
+  onSave: (title: string) => Promise<void>;
+  onRemove?: () => Promise<void>;
+  onClose: () => void;
+}
+
+export function WorkspaceDialog({ title: old, onSave, onRemove, onClose }: WorkspaceProps) {
+  const [title, setTitle] = useState(old ?? "");
+  return (
+    <Dialog
+      title={old === undefined ? "New workspace" : "Workspace settings"}
+      action={old === undefined ? "Create" : "Save"}
+      onSubmit={() => onSave(title)}
+      onClose={onClose}
+      {...(onRemove && {
+        remove: { warning: `Delete “${old}” with all its pages?`, onRemove },
+      })}
+    >
+      <NameField value={title} onChange={setTitle} />
+    </Dialog>
+  );
+}

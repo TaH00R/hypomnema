@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { content, exported, fixture, latex, open, saved } from "./helpers";
+import { content, exported, fixture, latex, newPage, open, saved } from "./helpers";
 
 test("the studio cannot run injected scripts or contact other sites", async ({ page }) => {
   const outcome = await page.evaluate(async () => {
@@ -20,8 +20,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("a new page survives a reload", async ({ page }) => {
-  await page.getByRole("button", { name: "New page" }).click();
-  await page.getByLabel("Page title").fill("Gradient descent");
+  await newPage(page, "Gradient descent");
   await content(page).click();
   await page.getByLabel("Block type").selectOption("Heading 1");
   await page.keyboard.type("The idea");

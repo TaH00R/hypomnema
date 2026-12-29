@@ -24,9 +24,21 @@ button[aria-pressed="true"], button[aria-current] { border-color: var(--accent);
 .studio { display: grid; grid-template-columns: 15rem minmax(0, 1fr); min-height: 100vh; }
 nav { padding: 1rem; border-right: 1px solid var(--line); background: var(--soft); }
 nav h1 { margin: 0 0 1rem; font-size: 1rem; letter-spacing: 0.08em; }
-nav ul { list-style: none; margin: 1rem 0; padding: 0; }
-nav li button { width: 100%; margin-bottom: 0.25rem; text-align: left; overflow-wrap: anywhere; }
-.button { display: inline-block; margin-left: 0.25rem; }
+nav > ul { margin: 1rem 0; padding: 0; }
+nav ul { list-style: none; }
+nav li ul { padding-left: 0.75rem; }
+nav .issues { padding: 0; }
+nav .issues ul { padding: 0; overflow-wrap: anywhere; font-size: 0.875rem; }
+.row { display: flex; gap: 0.25rem; align-items: start; margin-bottom: 0.25rem; }
+.row > :first-child { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.chapter { font-weight: 600; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.5rem 0; }
+.danger { color: var(--error); }
+dialog { width: min(26rem, 100% - 2rem); border: 1px solid var(--line); border-radius: 10px; background: Canvas; color: inherit; }
+dialog h2 { margin: 0 0 0.75rem; font-size: 1.1rem; overflow-wrap: anywhere; }
+dialog label { display: grid; margin-bottom: 0.75rem; font-size: 0.875rem; }
+dialog input { padding: 0.25rem 0.5rem; }
+.button { display: inline-block; }
 .button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
 .bar {

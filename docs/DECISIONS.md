@@ -139,6 +139,17 @@ changes. It does no I/O, so browser storage, desktop folders and GitHub all use 
 - **Removing a chapter removes its whole folder,** including files we do not know. The studio must say so first.
 - **Layout detection uses file paths only.** A repository with other work gets one new folder for everything of ours.
 
+### D15. Workspaces in the browser (2026-12-29)
+IndexedDB holds one record per file, by workspace and path, so a workspace is the same set of files everywhere.
+
+- **Structural edits read, compute and write in one transaction,** so they start from what is stored, not from what
+  a tab shows, and are stored completely or not at all.
+- **Page saves name the revision they are based on.** If the page was changed, moved or deleted in another tab, the
+  save is refused and the author can still export.
+- **Pages from the first version** are moved into "My workspace" once, in one transaction. Only an address used
+  twice changes. What cannot be read is kept as it is and shown as damaged.
+- **Text files only for now.** Images need their own storage when the first asset feature arrives.
+
 ## Open
 
 | # | Question | Leaning | Settled by |

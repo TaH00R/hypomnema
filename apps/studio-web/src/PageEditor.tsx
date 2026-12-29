@@ -6,17 +6,24 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Autosave, errorText, type SaveStatus } from "./autosave";
 import { blockToNode, docToEdits } from "./blocks";
 import { extensions } from "./extensions";
-import { putPage, type StoredPage } from "./store";
+import { newId } from "./ids";
+import { saveFile, type StoredFile } from "./store";
 import { buildWebPage } from "./webPage";
 
+export interface OpenPage extends StoredFile {
+  id: string;
+  title: string;
+}
+
 interface Props {
-  stored: StoredPage;
-  onSaved: (page: StoredPage) => void;
+  stored: OpenPage;
+  /** Called after a save that changed the title. */
+  onRenamed: () => void;
   /** Receives a function that saves pending work; call it before leaving the page. */
   onReady: (flush: () => Promise<boolean>) => void;
 }
 
-export function PageEditor({ stored, onSaved, onReady }: Props) {
+export function PageEditor({ stored, onRenamed, onReady }: Props) {
   const parts = useMemo(() => splitPage(stored.source), []);
   const [title, setTitle] = useState(stored.title);
   const [source, setSource] = useState(stored.source);
@@ -27,9 +34,11 @@ export function PageEditor({ stored, onSaved, onReady }: Props) {
   const readOnly = issues.some((issue) => issue.kind.code === "unsupportedPageVersion");
 
   // What the next save writes. A ref, because saving happens outside React's render cycle.
-  const latest = useRef<{ title: string; doc: Node | null; revision: number }>({
+  const latest = useRef({
     title: stored.title,
-    doc: null,
+    savedTitle: stored.title,
+    /** `null` until something changes, so that only looking at a page never alters it. */
+    doc: null as Node | null,
     revision: stored.revision,
   });
   const build = () => {
@@ -40,22 +49,29 @@ export function PageEditor({ stored, onSaved, onReady }: Props) {
   const [autosave] = useState(
     () =>
       new Autosave(async () => {
-        const page = { id: stored.id, title: latest.current.title, source: build() };
-        latest.current.revision = await putPage(page, latest.current.revision);
-        setSource(page.source);
-        onSaved({ ...page, revision: latest.current.revision });
+        const { title, revision } = latest.current;
+        const source = build();
+        latest.current.revision = await saveFile(stored.workspace, stored.path, source, revision);
+        setSource(source);
+        if (title !== latest.current.savedTitle) {
+          latest.current.savedTitle = title;
+          onRenamed();
+        }
       }, setStatus),
   );
 
   const editor = useEditor({
     extensions,
     editable: !readOnly,
-    content: { type: "doc", content: parts.blocks.map(blockToNode) },
+    content: {
+      type: "doc",
+      content: parts.blocks.length
+        ? parts.blocks.map(blockToNode)
+        : // Somewhere to start typing.
+          [{ type: "paragraph", attrs: { blockId: newId("b") } }],
+    },
     editorProps: {
       attributes: { "aria-label": "Page content", role: "textbox", "aria-multiline": "true" },
-    },
-    onCreate: ({ editor }) => {
-      latest.current.doc = editor.state.doc;
     },
     onUpdate: ({ editor }) => {
       latest.current.doc = editor.state.doc;
@@ -141,6 +157,7 @@ export function PageEditor({ stored, onSaved, onReady }: Props) {
           onChange={(event) => {
             setTitle(event.target.value);
             latest.current.title = event.target.value;
+            latest.current.doc ??= editor.state.doc;
             autosave.changed();
           }}
         />
