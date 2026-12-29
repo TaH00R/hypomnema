@@ -1,7 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { FakeBroker } from "./fakeBroker";
-import { content, fixture, latex, newPage, open, saved } from "./helpers";
+import { LATEX, content, fixture, latex, newPage, open, saved } from "./helpers";
+
+test.use(LATEX);
 
 const pages = (page: Page) => page.getByRole("navigation");
 const dialog = (page: Page) => page.getByRole("dialog");

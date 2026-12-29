@@ -1,4 +1,4 @@
-# HYPOMNEMA development plan
+# Hypomnema development plan
 
 How we build what [HYPOMNEMA_FULL_SCOPE.md](HYPOMNEMA_FULL_SCOPE.md) specifies. The scope document
 says *what*; this file says *in what order* and *what counts as done*. "§" refers to the scope document.
@@ -121,7 +121,7 @@ Repository layout detection (D7) is spread over these phases:
 
 - Phase 1: configurable folders in the project config; layout detection as pure Rust (file list in, suggested
   layout out), used on local folders; basic Markdown conversion. *Check:* fixtures for an empty repo, an existing
-  HYPOMNEMA project, a code repo and a notes repo each give the expected suggestion, and no existing file changes.
+  Hypomnema project, a code repo and a notes repo each give the expected suggestion, and no existing file changes.
 - Phase 2: notebook conversion, once code blocks exist.
 - Phase 5: the same detection on GitHub repositories, reviewed before the first commit.
 
@@ -157,5 +157,5 @@ releases as previews:
 - [x] Install `webkit2gtk-4.1` on the Linux dev machine (needed for P0.8)
 - [x] Initialise Git and create the GitHub repository
 - [ ] Choose and add a license (MIT proposed in §9)
-- [ ] Check availability of the HYPOMNEMA name before publishing packages
+- [ ] Check availability of the Hypomnema name before publishing packages
 - [ ] Decide on macOS/iOS hardware and Apple developer account

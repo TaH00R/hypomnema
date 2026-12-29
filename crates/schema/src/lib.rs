@@ -1,4 +1,4 @@
-//! The portable HYPOMNEMA source format.
+//! The portable Hypomnema source format.
 //!
 //! This crate performs no I/O. See `docs/DECISIONS.md` (D1-D5) for the rules it implements.
 

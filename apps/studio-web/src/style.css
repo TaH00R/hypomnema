@@ -78,7 +78,8 @@ input:is([type="radio"], [type="checkbox"]) { accent-color: var(--accent); }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .loading { padding: 2rem; color: var(--muted); }
 .mark { width: 1.5rem; height: 1.5rem; fill: var(--accent); }
-.mark path { fill: none; stroke: var(--on-accent); stroke-width: 1.75; stroke-linecap: round; }
+.mark path { fill: none; stroke: var(--on-accent); stroke-width: 2; stroke-linecap: round; }
+.mark circle { fill: var(--on-accent); stroke: var(--accent); stroke-width: 1.2; }
 
 /* Page list */
 .studio { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100dvh; }
@@ -248,6 +249,32 @@ input.title { width: 100%; padding: 0; border: 0; border-radius: 0; background: 
   background: var(--canvas); box-shadow: var(--shadow);
   font-size: 0.875rem; font-weight: 400; font-style: normal; line-height: 1.4;
 }
+.math-edit:has(.math-input) { width: 25rem; max-width: calc(100vw - 1rem); white-space: normal; }
+/* Written as it looks. */
+.math-input { cursor: auto; font-size: 0.875rem; }
+.math-field { min-height: 3.25rem; outline: none; }
+.math-field math-field {
+  display: block; padding: 0.5rem 0.75rem; border: 0; border-radius: 6px; background: var(--canvas); color: var(--text); font-size: 1.35rem;
+  --caret-color: var(--accent); --selection-background-color: var(--tint); --selection-color: var(--text);
+  --contains-highlight-background-color: transparent; --placeholder-color: var(--accent); --primary: var(--accent);
+}
+.math-field math-field:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+math-field::part(menu-toggle) { display: none; }
+@media (hover: hover) { math-field::part(virtual-keyboard-toggle) { display: none; } }
+.math-groups { display: flex; gap: 0.1rem; padding: 0.25rem 0.4rem 0; overflow-x: auto; scrollbar-width: none; }
+.math-groups button { flex: none; min-height: 1.6rem; padding: 0 0.5rem; font-size: 0.75rem; }
+.math-keys { display: flex; flex-wrap: wrap; gap: 0.15rem; padding: 0.25rem 0.4rem; }
+.math-keys button { min-width: 2.25rem; min-height: 2.25rem; padding: 0.1rem 0.4rem; }
+.math-input > .hint { margin: 0; padding: 0 0.75rem 0.5rem; font-size: 0.75rem; }
+.math-mode { font-size: 0.8125rem; color: var(--muted); }
+.equation.visual { position: relative; }
+.equation.visual:not(:has(.math-input)) { border-color: transparent; }
+.equation.visual:not(:has(.math-input)):is(:hover, :focus-within), .ProseMirror-selectednode .equation.visual { border-color: var(--line); }
+.equation .shown { cursor: pointer; }
+.equation .shown p { margin: 0; text-align: center; }
+.equation .label { position: absolute; left: 0.75rem; bottom: 0.25rem; }
+.equation .edit { position: absolute; right: 0.35rem; top: 0.35rem; min-height: 1.6rem; background: var(--side); font-size: 0.75rem; }
+@media (hover: hover) { .equation:not(:hover) .edit:not(:focus-visible) { opacity: 0; } }
 .math-edit input { width: 18rem; max-width: 100%; font-family: ui-monospace, monospace; }
 .math-edit > span { display: block; margin-top: 0.25rem; white-space: normal; }
 

@@ -15,6 +15,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { loadMathEditor, mathMode } from "./MathInput";
 import { Autosave, errorText, type SaveStatus } from "./autosave";
 import { blockToNode, docToEdits } from "./blocks";
 import { download } from "./download";
@@ -125,6 +126,12 @@ export function PageEditor({ stored, lead, onSaved, onReady, onHistory, pages, a
   };
 
   const main = useRef<HTMLElement>(null);
+  // Ready before the first formula, but after the page itself.
+  useEffect(() => {
+    const timer = setTimeout(() => mathMode() === "visual" && void loadMathEditor().catch(() => {}), 1000);
+    return () => clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     if (!preview) return;
     const figures = main.current!.querySelectorAll<HTMLElement>(".hyp-page [data-simulation]");

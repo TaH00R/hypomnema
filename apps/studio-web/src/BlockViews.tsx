@@ -1,27 +1,132 @@
 import { CALLOUTS, renderEquation } from "@hypomnema/renderer";
 import { NodeViewContent, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
+import { Check, Pencil } from "lucide-react";
 import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ImagePlaceContext, loadImage } from "./images";
+import { MathInput, useMathMode, type MathInputHandle } from "./MathInput";
 
-export function EquationView({ node, editor, updateAttributes }: NodeViewProps) {
+function Formula({ latex, result }: { latex: string; result: ReturnType<typeof renderEquation> }) {
+  if ("html" in result) return <div dangerouslySetInnerHTML={{ __html: result.html }} />;
+  return (
+    <p className="error">
+      <code>{latex}</code> {result.error}
+    </p>
+  );
+}
+
+export function EquationView({ node, editor, getPos, updateAttributes, deleteNode }: NodeViewProps) {
   const { latex, label, display } = node.attrs as {
     latex: string;
     label: string;
     display: boolean;
   };
+  // No source means it was just inserted, not loaded with the page.
+  const isNew = !latex && !node.attrs["source"];
+  const [open, setOpen] = useState(isNew && editor.isEditable);
+  const math = useMathMode();
+  const block = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const field = useRef<MathInputHandle>(null);
   const errorId = useId();
   const result = useMemo(() => renderEquation(latex, display), [latex, display]);
   const error = "error" in result ? result.error : undefined;
+  const isEmpty = latex.trim() === "";
+  const { isVisual } = math;
+  const isOpen = open && editor.isEditable;
+
+  const wanted = useRef(isNew);
+  useEffect(() => {
+    if (!wanted.current && !isOpen) return;
+    wanted.current = false;
+    (isVisual ? field.current : input.current)?.focus();
+  }, [isOpen, isVisual]);
 
   useEffect(() => {
-    // No source means it was just inserted, not loaded with the page.
-    if (!latex && !node.attrs["source"]) input.current?.focus();
-  }, []);
+    if (!isOpen) return;
+    const onOutside = ({ target }: Event) => {
+      if (!(target instanceof Element) || block.current?.contains(target)) return;
+      // The visual editor's keyboard on touch screens.
+      if (!target.closest(".ML__keyboard")) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onOutside);
+    document.addEventListener("focusin", onOutside);
+    return () => {
+      document.removeEventListener("pointerdown", onOutside);
+      document.removeEventListener("focusin", onOutside);
+    };
+  }, [isOpen]);
+
+  /** Goes on with the text below. */
+  const leave = (side: "before" | "after") => {
+    const position = getPos();
+    if (position === undefined) return;
+    setOpen(false);
+    if (side === "before") {
+      if (isEmpty) deleteNode();
+      editor.commands.focus(position);
+      return;
+    }
+    const next = position + node.nodeSize;
+    if (!editor.state.doc.nodeAt(next)?.isTextblock) editor.commands.insertContentAt(next, { type: "paragraph" });
+    editor.commands.setTextSelection(next + 1);
+    editor.view.focus();
+  };
+
+  const labelField = (
+    <input
+      aria-label="Equation label"
+      placeholder="Label (optional)"
+      readOnly={!editor.isEditable}
+      value={label}
+      onChange={(event) => updateAttributes({ label: event.target.value })}
+    />
+  );
+
+  if (isVisual)
+    return (
+      <NodeViewWrapper ref={block} className="block equation visual" contentEditable={false}>
+        {isOpen ? (
+          <>
+            <MathInput
+              ref={field}
+              name="Equation"
+              latex={latex}
+              onChange={(latex) => updateAttributes({ latex })}
+              onLeave={(side, key) => key === "other" && leave(side)}
+              onUnsupported={math.onUnsupported}
+            />
+            {error && !isEmpty && <p className="error">{error}</p>}
+            <div className="fields">
+              {labelField}
+              {math.switcher}
+              <button className="quiet" onClick={() => leave("after")}>
+                <Check aria-hidden /> Done
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="shown" onClick={() => setOpen(true)}>
+              {isEmpty ? (
+                <p className="hint">Empty equation</p>
+              ) : (
+                <Formula latex={latex} result={result} />
+              )}
+            </div>
+            {label && <span className="hint label">{label}</span>}
+            {editor.isEditable && (
+              <button className="quiet edit" onClick={() => setOpen(true)}>
+                <Pencil aria-hidden /> Edit equation
+              </button>
+            )}
+          </>
+        )}
+      </NodeViewWrapper>
+    );
 
   return (
-    <NodeViewWrapper className="block equation" contentEditable={false}>
-      {latex.trim() === "" ? (
+    <NodeViewWrapper ref={block} className="block equation" contentEditable={false}>
+      {isEmpty ? (
         <p className="hint">Type a formula below, for example \frac{"{a}{b}"}</p>
       ) : "html" in result ? (
         <div dangerouslySetInnerHTML={{ __html: result.html }} />
@@ -40,15 +145,12 @@ export function EquationView({ node, editor, updateAttributes }: NodeViewProps) 
           spellCheck={false}
           readOnly={!editor.isEditable}
           value={latex}
+          onFocus={() => setOpen(true)}
           onChange={(event) => updateAttributes({ latex: event.target.value })}
         />
-        <input
-          aria-label="Equation label"
-          placeholder="Label (optional)"
-          readOnly={!editor.isEditable}
-          value={label}
-          onChange={(event) => updateAttributes({ label: event.target.value })}
-        />
+        {labelField}
+        {editor.isEditable && math.switcher}
+        {math.note}
       </div>
     </NodeViewWrapper>
   );

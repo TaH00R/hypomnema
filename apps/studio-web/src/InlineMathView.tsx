@@ -2,17 +2,20 @@ import { renderEquation } from "@hypomnema/renderer";
 import { NodeSelection } from "@tiptap/pm/state";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { MathInput, useMathMode, type MathInputHandle } from "./MathInput";
 
 /** A formula inside a sentence. Selecting it shows its LaTeX; Enter moves into it. */
 export function InlineMathView(props: NodeViewProps) {
   const { node, editor, selected, getPos, deleteNode } = props;
   const latex = node.attrs["latex"] as string;
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement & MathInputHandle>(null);
+  const math = useMathMode();
   const popup = useRef<HTMLSpanElement>(null);
   const errorId = useId();
   const result = useMemo(() => renderEquation(latex, false), [latex]);
   const isEmpty = latex.trim() === "";
   const error = !isEmpty && "error" in result ? result.error : undefined;
+  const { isVisual } = math;
   // Not while it is only part of a longer selection.
   const open = selected && editor.isEditable && editor.state.selection instanceof NodeSelection;
 
@@ -29,7 +32,7 @@ export function InlineMathView(props: NodeViewProps) {
     if (!open) return;
     // Enter on a selected formula edits it instead of replacing it with a new line.
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Enter" || !editor.view.hasFocus() || event.target === input.current) return;
+      if (event.key !== "Enter" || !editor.view.hasFocus() || popup.current?.contains(event.target as Element)) return;
       event.preventDefault();
       event.stopPropagation();
       input.current?.focus();
@@ -51,8 +54,10 @@ export function InlineMathView(props: NodeViewProps) {
   const leave = (side: "before" | "after") => {
     const position = getPos();
     if (position === undefined) return;
-    if (isEmpty) deleteNode();
-    const after = side === "after" && !isEmpty ? node.nodeSize : 0;
+    // Not `latex`: the last key may not have been drawn yet.
+    const isLeftEmpty = !editor.state.doc.nodeAt(position)?.attrs["latex"].trim();
+    if (isLeftEmpty) deleteNode();
+    const after = side === "after" && !isLeftEmpty ? node.nodeSize : 0;
     editor.commands.setTextSelection(position + after);
     // Tiptap's own focus command waits a moment, and would miss the next key.
     editor.view.focus();
@@ -81,27 +86,45 @@ export function InlineMathView(props: NodeViewProps) {
 
   return (
     <NodeViewWrapper as="span" className={open ? "math open" : "math"} contentEditable={false}>
-      {isEmpty ? (
-        <span className="math-empty">formula</span>
-      ) : "html" in result ? (
-        <span dangerouslySetInnerHTML={{ __html: result.html }} />
-      ) : (
-        <code className="error">{latex}</code>
-      )}
+      <span
+        // After the click has selected the formula.
+        onClick={() => isVisual && requestAnimationFrame(() => input.current?.focus())}
+      >
+        {isEmpty ? (
+          <span className="math-empty">formula</span>
+        ) : "html" in result ? (
+          <span dangerouslySetInnerHTML={{ __html: result.html }} />
+        ) : (
+          <code className="error">{latex}</code>
+        )}
+      </span>
       {open && (
         <span className="math-edit" ref={popup}>
-          <input
-            ref={input}
-            aria-label="Formula (LaTeX)"
-            aria-invalid={Boolean(error)}
-            aria-describedby={error ? errorId : undefined}
-            placeholder="x^2 + y^2"
-            spellCheck={false}
-            autoCapitalize="off"
-            value={latex}
-            onChange={(event) => change(event.target.value)}
-            onKeyDown={onKeyDown}
-          />
+          {isVisual ? (
+            <MathInput
+              ref={input}
+              name="Formula"
+              latex={latex}
+              onChange={change}
+              onLeave={leave}
+              onUnsupported={math.onUnsupported}
+            />
+          ) : (
+            <input
+              ref={input}
+              aria-label="Formula (LaTeX)"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? errorId : undefined}
+              placeholder="x^2 + y^2"
+              spellCheck={false}
+              autoCapitalize="off"
+              value={latex}
+              onChange={(event) => change(event.target.value)}
+              onKeyDown={onKeyDown}
+            />
+          )}
+          {math.switcher}
+          {math.note}
           {error && (
             <span className="error" id={errorId}>
               {error}

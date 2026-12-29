@@ -14,7 +14,7 @@ pub enum ProjectError {
     MissingConfig,
     #[error("{CONFIG_FILE} cannot be read: {0}")]
     InvalidConfig(String),
-    #[error("this project was made with a newer version of HYPOMNEMA (format {0})")]
+    #[error("this project was made with a newer version of Hypomnema (format {0})")]
     NewerVersion(u32),
     #[error("the folder {0:?} in {CONFIG_FILE} is not allowed")]
     UnsafeFolder(String),

@@ -1,4 +1,4 @@
-# How HYPOMNEMA works
+# How Hypomnema works
 
 Write lessons, sort them into chapters, and turn them into a website. Everything happens in the browser and is saved
 there while you type. The course in these pictures is an example, and GitHub is imitated.

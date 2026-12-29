@@ -658,10 +658,11 @@ export function App() {
   );
 }
 
-/** An open notebook with a note in its margin: what a hypomnema is. */
+/** An H whose bar is a curve with a point on it. Also in `public/icon.svg`. */
 const Mark = () => (
   <svg className="mark" viewBox="0 0 24 24" aria-hidden>
-    <rect x="2" y="2" width="20" height="20" rx="5" />
-    <path d="M8 6v12M12 8h6M12 12h6M12 16h3" />
+    <rect width="24" height="24" rx="6" />
+    <path d="M7 5.5v13M17 5.5v13M7 15c6 0 4-6 10-6" />
+    <circle cx="12" cy="12" r="2.6" />
   </svg>
 );

@@ -1,6 +1,6 @@
 [package]
 name = "hypomnema-schema"
-description = "HYPOMNEMA source format: types, canonical JSON and validation"
+description = "Hypomnema source format: types, canonical JSON and validation"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

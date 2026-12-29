@@ -40,7 +40,7 @@ impl Error {
     }
 
     pub fn not_found() -> Self {
-        let message = "that repository or branch does not exist, or HYPOMNEMA has no access to it";
+        let message = "that repository or branch does not exist, or Hypomnema has no access to it";
         Self::new(StatusCode::NOT_FOUND, "notFound", message)
     }
 

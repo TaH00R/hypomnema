@@ -58,7 +58,7 @@ impl GitHub {
             files = tree.files;
             if tree.truncated || !files.iter().any(|file| file.path == MARKER) {
                 return Err(Error::forbidden(format!(
-                    "this repository already has a branch {BRANCH} that HYPOMNEMA did not make. \
+                    "this repository already has a branch {BRANCH} that Hypomnema did not make. \
                      It was left alone. Use another repository for this website"
                 )));
             }
@@ -99,7 +99,7 @@ impl GitHub {
         let mut tree = vec![
             file(
                 MARKER,
-                "HYPOMNEMA made this branch and replaces it with every publish.\n",
+                "Hypomnema made this branch and replaces it with every publish.\n",
             ),
             file(NO_JEKYLL, ""),
         ];

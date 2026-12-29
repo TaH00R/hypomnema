@@ -29,7 +29,7 @@ pub struct Suggestion {
 pub enum Repository {
     /// Nothing but files such as a README and a license.
     Empty,
-    /// Already a HYPOMNEMA project: use its own settings.
+    /// Already a Hypomnema project: use its own settings.
     Project,
     /// Holds other work.
     Existing,

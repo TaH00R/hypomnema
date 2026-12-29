@@ -265,7 +265,7 @@ export function GitHubDialog({ workspace, onChanged, onOpened, onClose }: Props)
         </p>
       )}
       {nothingToPick && (
-        <p>HYPOMNEMA has no access to any repository yet. Allow one in GitHub’s settings.</p>
+        <p>Hypomnema has no access to any repository yet. Allow one in GitHub’s settings.</p>
       )}
       {step.at === "pick" && !nothingToPick && (
         <>
@@ -463,7 +463,7 @@ const rememberPlace = (dialog: GitHubDialogKind) =>
 
 export const ConnectButton = ({ returnTo }: { returnTo: GitHubDialogKind }) => (
   <>
-    <p>GitHub will ask which repositories HYPOMNEMA may use. You can change that later.</p>
+    <p>GitHub will ask which repositories Hypomnema may use. You can change that later.</p>
     <a className="button primary" href={`${brokerUrl}/login`} onClick={() => rememberPlace(returnTo)}>
       Connect to GitHub
     </a>

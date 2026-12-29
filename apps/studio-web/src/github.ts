@@ -159,7 +159,7 @@ export async function readRemote(place: Place, head: string, known: Files = {}):
   const configEntry = tree.filter(({ path }) => path === CONFIG_FILE);
   const config = await readEntries(place, configEntry, known);
   if (!(CONFIG_FILE in config)) {
-    throw new Error("this repository does not hold a HYPOMNEMA project");
+    throw new Error("this repository does not hold a Hypomnema project");
   }
   // Rust checks the folders, so a repository cannot make us read or write anywhere else.
   const { layout } = loadProject(config);

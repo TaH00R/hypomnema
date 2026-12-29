@@ -207,7 +207,7 @@ Pages serves. Checked against GitHub's REST docs for Git trees, commits, refs an
 
 ### D19. Backup and earlier versions (2026-12-29)
 - **A backup is a ZIP of the workspace's files in their folders,** exactly as stored, so it can also be read without
-  HYPOMNEMA. It leaves out the history and the GitHub connection.
+  Hypomnema. It leaves out the history and the GitHub connection.
 - **Opening a backup always makes a new workspace** and never changes an existing one. Its size is checked before
   unpacking. Files outside the project's folders are left out, and the studio names them.
 - **A page's old source is kept in the same transaction that replaces it:** when a deletion, GitHub or an opened file
@@ -281,6 +281,14 @@ All are blocks of version 1; none changes an earlier one.
 - **Numbers are made when the website is built** and never stored, so moving a page cannot leave a wrong one.
 - **`layout`, `numbered` and `authors` are left out of the file while unused,** so existing projects do not change. The
   studio always gets every field.
+
+### D25. Formulas are written as they look (2026-12-29)
+- **MathLive (MIT) is the default editor for formulas,** with buttons for symbols. LaTeX stays the format in files, and
+  "Edit as code" shows it. The choice is remembered per browser.
+- **Opening a formula never changes it.** The visual editor is used only if what it would write means the same (equal
+  MathML from KaTeX). Otherwise the author gets the code.
+- **It writes only what KaTeX can show:** its own commands are translated, and shortcuts for unknown symbols left out.
+- **It is loaded after the page,** in its own file, and is not part of published websites.
 
 ## Open
 

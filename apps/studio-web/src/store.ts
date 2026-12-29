@@ -76,7 +76,7 @@ const db = openDB<Schema>("hypomnema", 3, {
     const versions = database.createObjectStore("versions", { autoIncrement: true });
     versions.createIndex("page", ["workspace", "page", "kept"]);
   },
-  blocked: () => alert("Close the other HYPOMNEMA tabs to finish updating."),
+  blocked: () => alert("Close the other Hypomnema tabs to finish updating."),
   // Lets a newer version in another tab update; saving here then fails with a message.
   blocking: (_current, _next, event) => (event.target as IDBDatabase).close(),
 });

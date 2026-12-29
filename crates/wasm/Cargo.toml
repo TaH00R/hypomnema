@@ -1,6 +1,6 @@
 [package]
 name = "hypomnema-wasm"
-description = "Browser bindings for the HYPOMNEMA core"
+description = "Browser bindings for the Hypomnema core"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

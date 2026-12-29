@@ -54,3 +54,11 @@ export async function seed(page: Page, files: Record<string, string>) {
   );
   await page.reload();
 }
+
+/** For tests about LaTeX itself. Others get the visual editor, as authors do. */
+export const LATEX = {
+  storageState: {
+    cookies: [],
+    origins: [{ origin: "http://localhost:4173", localStorage: [{ name: "math-input", value: "code" }] }],
+  },
+};

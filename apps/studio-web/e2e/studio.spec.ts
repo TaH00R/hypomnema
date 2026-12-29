@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { content, exported, fixture, latex, newPage, open, saved } from "./helpers";
+import { LATEX, content, exported, fixture, latex, newPage, open, saved } from "./helpers";
+
+test.use(LATEX);
 
 test("the studio cannot run injected scripts or contact other sites", async ({ page }) => {
   const outcome = await page.evaluate(async () => {

@@ -1,4 +1,4 @@
-# HYPOMNEMA
+# Hypomnema
 
 A local-first studio for writing interactive notes, textbooks and courses, and publishing them as static
 websites. No coding or developer tools required for authors.

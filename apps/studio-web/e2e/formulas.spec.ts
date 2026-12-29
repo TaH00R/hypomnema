@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { content, downloaded, exported, fixture, newPage, open, saved } from "./helpers";
+import { LATEX, content, downloaded, exported, fixture, newPage, open, saved } from "./helpers";
+
+test.use(LATEX);
 
 const field = (page: Page) => page.getByRole("textbox", { name: "Formula (LaTeX)" });
 const math = (latex: string) => ({ text: latex, marks: [{ type: "math" }] });

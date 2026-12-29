@@ -1,6 +1,6 @@
 [package]
 name = "hypomnema-studio"
-description = "HYPOMNEMA studio for desktop and mobile"
+description = "Hypomnema studio for desktop and mobile"
 version = "0.0.0"
 edition = "2024"
 publish = false

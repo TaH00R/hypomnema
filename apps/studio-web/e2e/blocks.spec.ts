@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { content, exported, fixture, latex, newPage, open, saved } from "./helpers";
+import { LATEX, content, exported, fixture, latex, newPage, open, saved } from "./helpers";
+
+test.use(LATEX);
 
 const blocks = async (page: Page) =>
   JSON.parse(await exported(page)).blocks.map((b: any) => [b.type, b.data]) as [string, any][];
