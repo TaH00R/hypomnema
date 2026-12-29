@@ -1,8 +1,9 @@
 import { planSite, runScene, type Edit, type Files, type Item, type Project, type SitePlan } from "@hypomnema/core";
+import { imageData } from "@hypomnema/renderer";
 import { mountSimulation } from "@hypomnema/renderer/simulation";
 import { listPages, renderSite, renderSitePage, type Styles } from "@hypomnema/renderer/site";
 import { pack } from "./backup";
-import { ChevronRight, Download, Monitor, Send, Smartphone } from "lucide-react";
+import { ChevronRight, Download, ImagePlus, Monitor, Send, Smartphone } from "lucide-react";
 import {
   startTransition,
   useEffect,
@@ -15,10 +16,11 @@ import {
 import { errorText } from "./autosave";
 import { ColorField } from "./ColorField";
 import { download } from "./download";
+import { prepareImage } from "./images";
 import { brokerUrl } from "./github";
 import { PublishDialog } from "./PublishDialog";
 import { siteStyles } from "./siteStyles";
-import { readFiles } from "./store";
+import { addImage, readFiles } from "./store";
 import { flatten } from "./tree";
 
 const LAYOUTS = [
@@ -105,9 +107,22 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
       }
     });
   const setSite = (part: Partial<Project["site"]>) => {
-    const { theme, color, layout, numbered } = site;
-    edit({ type: "setSite", theme, color, layout, numbered, description, authors, ...part });
+    const { theme, color, layout, numbered, logo } = site;
+    edit({ type: "setSite", theme, color, layout, numbered, logo, description, authors, ...part });
   };
+
+  const setLogo = async (file: File) => {
+    try {
+      setError(undefined);
+      // Sharp on any screen, and small, because every page shows it.
+      const { name, source } = await prepareImage(file, 512);
+      setSite({ logo: await addImage(workspace, project.layout.assets, name, source) });
+    } catch (error) {
+      setError(`Logo not added: ${errorText(error)}`);
+    }
+  };
+  const logoPath = `${project.layout.assets}/${site.logo}`;
+  const logo = site.logo ? built?.files[logoPath] : undefined;
 
   const pages = flatten(children).filter(({ item }) => item.kind === "page" && item.id);
   const shown = pages.filter(({ item }) => item.public).length;
@@ -227,6 +242,29 @@ export function SiteView({ workspace, project, lead, publishing, onEdit }: Props
           </fieldset>
           <ColorField legend="Color" value={site.color} onChange={(color) => setSite({ color: color! })} />
           <p className="hint">Chapters can have their own color: press ⋯ beside a chapter.</p>
+          <h2>Logo</h2>
+          <div className="row logo">
+            {logo !== undefined && <img src={imageData(logoPath, logo)} alt="Your logo" />}
+            <label className="button">
+              <ImagePlus aria-hidden /> {site.logo ? "Change" : "Choose a picture"}
+              <input
+                type="file"
+                aria-label="Choose a logo"
+                accept="image/*"
+                onChange={({ target }) => {
+                  const [file] = target.files ?? [];
+                  target.value = "";
+                  if (file) void setLogo(file);
+                }}
+              />
+            </label>
+            {site.logo && (
+              <button className="quiet" onClick={() => setSite({ logo: "" })}>
+                Remove
+              </button>
+            )}
+          </div>
+          <p className="hint">Shown beside the title and in the browser tab. Square PNG or SVG pictures work best.</p>
           <h2>About</h2>
           <label className="field">
             {site.layout === "paper" ? "Abstract" : "Short description"}

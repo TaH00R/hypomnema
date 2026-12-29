@@ -23,6 +23,8 @@ pub struct SitePlan {
     pub layout: String,
     pub numbered: bool,
     pub authors: String,
+    /// A file in `assets`, if there is a logo.
+    pub logo: Option<String>,
     /// The public top-level page with one of [`HOME`] as its slug. Its text opens the start page.
     pub home: Option<SiteEntry>,
     /// Everything else, in reading order.
@@ -92,6 +94,7 @@ pub fn plan_site(files: &Files) -> Result<SitePlan, ProjectError> {
         layout: known(&site.layout, &LAYOUTS),
         numbered: site.numbered,
         authors: site.authors,
+        logo: Some(site.logo).filter(|logo| !logo.is_empty()),
         color,
         home,
         entries,

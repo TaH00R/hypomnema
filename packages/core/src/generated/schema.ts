@@ -102,7 +102,11 @@ numbered: boolean,
 /**
  * Who wrote it, as readers should see it.
  */
-authors: string, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+authors: string, 
+/**
+ * A picture in the assets folder.
+ */
+logo: string, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 export type Status = "draft" | "ready" | "reviewed" | "published" | JsonValue;
 

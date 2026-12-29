@@ -344,3 +344,42 @@ test("every app theme is readable, and the choice is kept", async ({ page }) => 
   await expect(page.locator("html")).toHaveAttribute("data-look", "mono");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
+
+test("a logo is shown beside the title and in the browser tab, until it is removed", async ({ page }) => {
+  await seed(page, TUTORIAL);
+  await openSite(page);
+  const logo = page.getByLabel("Choose a logo");
+  const svg = (inside: string) => ({
+    name: "My Logo.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">${inside}</svg>`),
+  });
+  await logo.setInputFiles(svg("<script>alert(1)</script>"));
+  await expect(page.getByRole("alert")).toContainText("contains a program");
+  await logo.setInputFiles(svg('<circle cx="5" cy="5" r="5" fill="teal"/>'));
+  await expect(page.getByAltText("Your logo")).toBeVisible();
+  await expect(preview(page).locator(".brand img")).toBeVisible();
+  await expect(preview(page).locator(".brand")).toHaveText("ML Tutorial");
+  // Other choices leave it alone.
+  await page.getByLabel("Authors").fill("Ada");
+  await page.getByLabel("Authors").blur();
+  await expect(preview(page).locator("footer")).toContainText("Ada");
+  if (process.env["SHOT"]) await page.screenshot({ path: process.env["SHOT"], fullPage: true });
+
+  const files = await downloadSite(page);
+  expect(files["site-files/images/my-logo.svg"]).toContain("<circle");
+  const { server, origin } = await serve(files, "/notes/");
+  await page.goto(`${origin}/notes/mathematics/algebra/vectors/`);
+  const address = "../../../site-files/images/my-logo.svg";
+  await expect(page.locator(".brand img")).toHaveAttribute("src", address);
+  await expect(page.locator("link[rel=icon]")).toHaveAttribute("href", address);
+  server.close();
+
+  await page.goto("/");
+  await openSite(page);
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(preview(page).locator(".brand img")).toHaveCount(0);
+  const without = await downloadSite(page);
+  expect(Object.keys(without).filter((path) => path.includes("logo"))).toEqual([]);
+  expect(without["index.html"]).not.toContain('rel="icon"');
+});

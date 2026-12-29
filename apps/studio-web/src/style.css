@@ -467,3 +467,5 @@ dialog .notes input { flex: none; margin: 0; }
 .notice p { margin: 0; flex: 1 1 18rem; }
 .collaboration-carets__caret { position: relative; margin-inline: -1px; border-inline: 1px solid; word-break: normal; pointer-events: none; }
 .collaboration-carets__label { position: absolute; bottom: 100%; left: -1px; padding: 0 0.3rem; border-radius: 4px 4px 4px 0; color: #fff; font: 600 0.7rem/1.5 system-ui, sans-serif; white-space: nowrap; user-select: none; }
+.logo { flex-wrap: wrap; gap: 0.5rem; }
+.logo img { height: 2.5rem; max-width: 9rem; object-fit: contain; }

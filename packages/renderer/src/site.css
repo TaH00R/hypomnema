@@ -43,6 +43,8 @@ h1, h2, h3 { font-family: var(--head); font-weight: var(--weight); }
   background: var(--canvas);
 }
 .brand { flex: none; max-width: 60vw; color: var(--text); font: var(--weight) 1.0625rem/1.4 var(--head); text-decoration: none; }
+.brand:has(img) { display: flex; align-items: center; gap: 0.6rem; }
+.brand img { flex: none; width: auto; height: 2rem; max-width: 9rem; object-fit: contain; }
 .top nav { display: flex; gap: 0.25rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .top nav a { flex: none; padding: 0.35rem 0.75rem; border-radius: var(--radius); color: var(--muted); font: 500 0.9375rem/1.4 var(--label); text-decoration: none; }
 .top nav a:hover { color: var(--text); }

@@ -110,6 +110,8 @@ export function renderSitePage(
     onImage?.(path, target);
     return up + target.split("/").map(encodeURIComponent).join("/");
   };
+  // Without the file, the website is as if it had none.
+  const logo = plan.logo ? findImage(plan.logo) : undefined;
   /** The chapters around this page, outermost first. */
   const trail = pages.filter(
     ({ kind, url: other }) => kind === "module" && other !== "" && url.startsWith(`${other}/`),
@@ -221,6 +223,7 @@ export function renderSitePage(
       </a>
       <header className="top">
         <a className="brand" href={link("")} aria-current={isStart ? "page" : undefined}>
+          {logo && <img src={logo} alt="" />}
           {plan.title}
         </a>
         {hasSections && (
@@ -322,6 +325,7 @@ export function renderSitePage(
           {plan.authors && <meta name="author" content={plan.authors} />}
           {description && <meta name="description" content={description} />}
           <title>{isStart ? plan.title : `${entry.title} – ${plan.title}`}</title>
+          {logo && <link rel="icon" href={logo} />}
           {css === undefined ? (
             <>
               <link rel="stylesheet" href={`${up}${ASSETS}/site.css`} />

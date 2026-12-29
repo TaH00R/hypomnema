@@ -57,7 +57,7 @@ export interface NewImage {
  * Gets a picture ready to be stored. Photos are written anew, which removes hidden details such
  * as the place where they were taken.
  */
-export async function prepareImage(file: File): Promise<NewImage> {
+export async function prepareImage(file: File, maxSide = MAX_SIDE): Promise<NewImage> {
   const name = nameFor(file.name);
   if (file.type === "image/svg+xml") return prepareSvg(name, await file.text());
   let bitmap: ImageBitmap;
@@ -70,10 +70,10 @@ export async function prepareImage(file: File): Promise<NewImage> {
   let blob: Blob = file;
   const isGif = file.type === "image/gif";
   const keeps = isGif || ["image/png", "image/webp"].includes(file.type);
-  const isLarge = Math.max(width, height) > MAX_SIDE;
+  const isLarge = Math.max(width, height) > maxSide;
   // A GIF may move, which a drawing of it would not.
   if (!isGif && (!keeps || isLarge || (await hasDetails(file)))) {
-    const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
+    const scale = Math.min(1, maxSide / Math.max(width, height));
     [width, height] = [Math.round(width * scale), Math.round(height * scale)];
     const canvas = document.createElement("canvas");
     Object.assign(canvas, { width, height });

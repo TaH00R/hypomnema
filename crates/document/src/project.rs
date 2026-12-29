@@ -47,6 +47,7 @@ pub struct SiteStyle {
     pub layout: String,
     pub numbered: bool,
     pub authors: String,
+    pub logo: String,
 }
 
 impl From<Site> for SiteStyle {
@@ -58,6 +59,7 @@ impl From<Site> for SiteStyle {
             layout: site.layout,
             numbered: site.numbered,
             authors: site.authors,
+            logo: site.logo,
         }
     }
 }

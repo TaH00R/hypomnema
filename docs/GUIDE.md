@@ -57,6 +57,7 @@ Readers move the sliders and see the result at once, in the preview and on your 
 1. Press **Website** at the bottom left.
 2. Tick the pages you want on it. All others stay private and are not mentioned anywhere on the website.
 3. Choose a layout, a theme and a color. A chapter can have its own color and introduction: press **⋯** beside it.
+   Under **Logo** you can add a picture. It is shown beside the title and in the browser tab.
 4. Look around in the preview, as a computer or a phone would show it.
 
 ![Choosing the pages of the website](guide/website.png)

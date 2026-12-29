@@ -39,6 +39,9 @@ pub struct Site {
     /// Who wrote it, as readers should see it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub authors: String,
+    /// A picture in the assets folder.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub logo: String,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -68,6 +71,7 @@ impl Default for Site {
             layout: LAYOUTS[0].into(),
             numbered: false,
             authors: String::new(),
+            logo: String::new(),
             extra: Map::new(),
         }
     }

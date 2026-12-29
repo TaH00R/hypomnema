@@ -62,6 +62,8 @@ pub enum Edit {
         layout: String,
         numbered: bool,
         authors: String,
+        /// A file in the assets folder, or empty.
+        logo: String,
     },
     /// How a chapter appears on the website. `color` is `null` to use the one around it.
     DescribeModule {
@@ -257,6 +259,7 @@ impl Editor {
                 layout,
                 numbered,
                 authors,
+                logo,
             } => {
                 check_style(&LAYOUTS, &layout)?;
                 check_style(&THEMES, &theme)?;
@@ -269,6 +272,7 @@ impl Editor {
                 site.layout = layout;
                 site.numbered = numbered;
                 site.authors = authors.trim().to_owned();
+                site.logo = logo;
                 self.write(CONFIG_FILE.into(), &config)
             }
             Edit::DescribeModule {
